@@ -6,12 +6,13 @@ import { W, H, COL, FONT, CARD, LAYOUT, SEASONS, TUNING, WEAVE } from '../config
 import { resolveCard } from '../content/cards.js';
 import { statusChips } from '../engine/status.js';
 import { livingEnemies, forkQuote, echoPreview } from '../engine/combat.js';
-import { roundRect, text, caps, bar, chip, glow, dot } from './theme.js';
+import { roundRect, text, caps, bar, chip, glow, dot, hex } from './theme.js';
 import { drawCreature, drawPlayer, drawGlyph } from './art.js';
 import { drawCard, drawCardBack } from './cards.js';
 import { drawBackdrop } from './backdrop.js';
 import { drawFeedback } from './fx.js';
 import { relicDef } from '../content/relics.js';
+import { ENCOUNTERS, enemyDef } from '../content/enemies.js';
 
 const HAND_TOP = 402;
 const HAND_GAP = 116;
@@ -60,6 +61,102 @@ export function combatLayout(combat) {
     drawPile: { x: 20, y: 572 },
     discardPile: { x: 954, y: 572 },
   };
+}
+
+const ROAD_GLYPH = {
+  skirmish: 'sting', elite: 'hammer', rest: 'nurse', market: 'jar', drift: 'gaze', boss: 'crown',
+};
+
+/** The frame's boss, named on the road so the crown always says who holds it. */
+function crownName(run, combat) {
+  if (combat.kind === 'boss' && combat.enemies[0]) return combat.enemies[0].def.name.toUpperCase();
+  const id = ENCOUNTERS[run.act]?.boss;
+  const def = id ? enemyDef(id) : null;
+  return def ? def.name.toUpperCase() : 'THE CROWN';
+}
+
+// The road beneath the fight: one cell per row of the frame, climbed cells lit, the next one ringed,
+// and the crown at the end named. Kept small so it reads at a glance and never crowds the fight.
+function drawRoad(ctx, run, combat) {
+  const actMap = run.acts[run.act - 1];
+  if (!actMap) return;
+  const x = 12;
+  const y = 110;
+  const w = 486;
+  const h = 96;
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fillStyle = 'rgba(16,8,3,0.84)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,120,0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // one cell per row: the one walked where the run has been, else the row's last, so the line reads as a road.
+  const road = actMap.rows.map((row) => row.find((n) => run.visited.includes(n.id)) ?? row[row.length - 1]);
+  const climbed = actMap.rows.filter((row) => row.some((n) => run.visited.includes(n.id))).length;
+
+  caps(ctx, 'THE ROAD', x + 12, y + 16, { size: 9, color: '#c2925a', spacing: 2 });
+  text(ctx, `${climbed} / ${actMap.rows.length} CELLS`, x + w - 12, y + 16, {
+    size: 8, align: 'right', color: '#d3aa70', font: FONT.mono,
+  });
+
+  const left = x + 26;
+  const right = x + w - 26;
+  const ny = y + 50;
+  const step = (right - left) / Math.max(1, road.length - 1);
+
+  for (let i = 1; i < road.length; i += 1) {
+    const ax = left + (i - 1) * step;
+    const bx = left + i * step;
+    const lit = run.visited.includes(road[i - 1].id) && run.visited.includes(road[i].id);
+    ctx.beginPath();
+    ctx.moveTo(ax, ny);
+    ctx.lineTo(bx, ny);
+    ctx.strokeStyle = lit ? 'rgba(255,208,130,0.8)' : 'rgba(200,150,90,0.24)';
+    ctx.lineWidth = lit ? 3.2 : 1.6;
+    if (!lit) ctx.setLineDash([4, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  road.forEach((node, i) => {
+    const cx = left + i * step;
+    const visited = run.visited.includes(node.id);
+    const here = node.row === run.row;
+    const boss = node.type === 'boss';
+    const r = boss ? 12 : 9;
+
+    if (here) glow(ctx, cx, ny, boss ? 38 : 26, 'rgba(255,196,90,0.5)', 0.6);
+    hex(ctx, cx, ny, r, Math.PI / 6);
+    const fill = ctx.createLinearGradient(cx, ny - r, cx, ny + r);
+    if (visited) {
+      fill.addColorStop(0, boss ? '#ffdf9a' : '#f0b445');
+      fill.addColorStop(1, boss ? '#c9820f' : '#a9701a');
+    } else {
+      fill.addColorStop(0, 'rgba(52,30,14,0.95)');
+      fill.addColorStop(1, 'rgba(26,14,6,0.95)');
+    }
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = visited ? '#ffe6b4' : boss ? 'rgba(255,200,120,0.6)' : 'rgba(210,160,100,0.42)';
+    ctx.lineWidth = visited ? 1.4 : 1.1;
+    ctx.stroke();
+    drawGlyph(ctx, ROAD_GLYPH[node.type] ?? 'sting', cx, ny - 1, boss ? 11 : 8.5, visited ? '#3a1c04' : 'rgba(240,196,132,0.72)');
+
+    if (here) {
+      ctx.beginPath();
+      ctx.arc(cx, ny, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,235,180,0.95)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  });
+
+  text(ctx, `${crownName(run, combat)} WAITS AT THE CROWN`, x + w / 2, y + 88, {
+    size: 10.5, align: 'center', weight: 'bold', color: '#ffd9a0', font: FONT.small, spacing: 1.1,
+  });
 }
 
 function drawHeader(ctx, run, combat) {
@@ -591,6 +688,7 @@ export function drawCombat(ctx, state) {
   const { combat, run, t } = state;
   drawBackdrop(ctx, t, 0.12);
   drawHeader(ctx, run, combat);
+  drawRoad(ctx, run, combat);
   const layout = state.layout;
 
   // stage floor marker

@@ -62,19 +62,24 @@ function stageMap() {
   return { screen: 'map', run };
 }
 
-function stageBoss() {
-  const run = runWithDeck('honey-boss', MID_DECK, MID_RELICS, [1, 4, 9, 12, 15]);
-  run.act = 2;
-  run.hp = 47;
+function stageFight(opts) {
+  const {
+    seed, act, floor, row, boss, hp, bossHp, turn, intent, upgrades, rows, gold = 214,
+  } = opts;
+  const run = runWithDeck(seed, MID_DECK, MID_RELICS, upgrades);
+  run.act = act;
+  run.hp = hp;
   run.maxHp = 80;
-  run.gold = 214;
-  run.floor = 6;
+  run.gold = gold;
+  run.floor = floor;
+  run.row = row;
   run.hearth = 7;
   run.score = 388;
-  run.visited = run.acts[1].rows.slice(0, 5).map((row) => row[0].id);
+  run.visited = run.acts[act - 1].rows.slice(0, rows).map((r) => r[0].id);
+  run.currentNode = run.visited[run.visited.length - 1];
 
-  const combat = createCombat(run, ['prince'], 'boss', run.rng);
-  combat.turn = 7;
+  const combat = createCombat(run, [boss], 'boss', run.rng);
+  combat.turn = turn;
   combat.season = 2;
   combat.nectar = 2;
   combat.comb = 22;
@@ -91,15 +96,15 @@ function stageBoss() {
   combat.player.status.fervor = 2;
   combat.player.status.barbs = 2;
 
-  const prince = combat.enemies[0];
-  prince.hp = 118;
-  prince.wax = 0;
-  prince.patternIndex = 2;
-  prince.intent = 'cut';
-  prince.intentMove = prince.def.moves.cut;
-  addStatus(prince, 'pollen', 4);
-  addStatus(prince, 'cracked', 2);
-  addStatus(prince, 'fervor', 2);
+  const foe = combat.enemies[0];
+  foe.hp = bossHp;
+  foe.wax = 0;
+  foe.patternIndex = 2;
+  foe.intent = intent;
+  foe.intentMove = foe.def.moves[intent];
+  addStatus(foe, 'pollen', 4);
+  addStatus(foe, 'cracked', 2);
+  addStatus(foe, 'fervor', 2);
 
   combat.hand = [
     { uid: 'h1', id: 'wax-sling', upgraded: false },
@@ -115,6 +120,23 @@ function stageBoss() {
     { target: 'player', text: '+9 wax', type: 'block', age: 0.32 },
   ];
   return { screen: 'combat', run, combat, combatRoom: { kind: 'boss', gold: 120, boss: true } };
+}
+
+// the frame's boss fight, part-way through the act: the road still has cells ahead of it.
+function stageBoss() {
+  return stageFight({
+    seed: 'honey-boss', act: 2, floor: 6, row: 5, boss: 'prince', intent: 'cut',
+    hp: 47, bossHp: 118, turn: 7, upgrades: [1, 4, 9, 12, 15], rows: 6,
+  });
+}
+
+// the cover: the last fight of the run, with all twelve cells of the frame climbed, so the road ends
+// at the crown under a named queen.
+function stageCover() {
+  return stageFight({
+    seed: 'honey-cover', act: 3, floor: 12, row: 11, boss: 'vesper', intent: 'sceptre',
+    hp: 47, bossHp: 268, turn: 9, upgrades: [2, 5, 8, 12], rows: 12,
+  });
 }
 
 function stageEnd() {
@@ -135,10 +157,7 @@ export function stageShot(name) {
   if (name === 'map') return stageMap();
   if (name === 'boss') return stageBoss();
   if (name === 'end') return stageEnd();
-  if (name === 'cover') {
-    const run = runWithDeck('honey-cover', MID_DECK.slice(0, 10), [], []);
-    return { screen: 'title', run };
-  }
+  if (name === 'cover') return stageCover();
   return null;
 }
 
