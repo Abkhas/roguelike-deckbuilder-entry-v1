@@ -270,7 +270,7 @@ export function drawTitle(ctx, state) {
 
   // footer spec strip: the full contents at a glance
   panel(ctx, 44, 584, 936, 40, { fill: 'rgba(18,9,4,0.8)', edge: 'rgba(255,205,130,0.24)' });
-  const specs = [['66', 'CARDS'], ['22', 'RELICS'], ['18', 'FOES'], ['16', 'EVENTS'], ['3\u00d712', 'FLOORS']];
+  const specs = [['120', 'CARDS'], ['36', 'RELICS'], ['36', 'FOES'], ['16', 'EVENTS'], ['3\u00d712', 'FLOORS']];
   specs.forEach(([big, small], i) => {
     const sx = 70 + i * 184;
     text(ctx, big, sx, 610, { size: 16, weight: 'bold', color: '#ffd88b', font: FONT.display });

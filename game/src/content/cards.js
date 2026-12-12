@@ -8,6 +8,8 @@ export const POWERS = {
   combGarden: 'At the start of your turn, gain 2 Comb.',
   pollenEngine: 'At the start of your turn, apply 1 Pollen to ALL foes.',
   queensGaze: 'At the start of your turn, gain 1 Fervor.',
+  waxThrone: 'At the start of your turn, gain 3 Wax.',
+  thornGarden: 'At the start of your turn, gain 1 Barbs.',
 };
 
 const CARDS_RAW = [
@@ -347,8 +349,280 @@ const CARDS_RAW = [
   },
   {
     id: 'queens-anthem', name: "Queen's Anthem", cost: 1, type: 'skill', rarity: 'rare', icon: 'crown',
-    ops: [{ selfStatus: 'fervor', n: 2 }, { draw: 1 }], up: { ops: [{ selfStatus: 'fervor', n: 3 }, { draw: 2 }] },
+    ops: [{ comb: 3 }, { selfStatus: 'fervor', n: 2 }], up: { ops: [{ comb: 5 }, { selfStatus: 'fervor', n: 3 }] },
     flavor: 'The crown does not sing. It is sung about.',
+  },
+
+  // ---- the deep comb: more of every shape, so a run keeps finding new ones ----
+  {
+    id: 'grit-sting', name: 'Gritty Sting', cost: 1, type: 'attack', rarity: 'common', icon: 'sting', target: true,
+    ops: [{ hit: 7 }, { foeStatus: 'waxed', n: 1 }], up: { ops: [{ hit: 9 }, { foeStatus: 'waxed', n: 2 }] },
+    flavor: 'The barb goes in dirty and comes out worse.',
+  },
+  {
+    id: 'wax-shiv', name: 'Wax Shiv', cost: 0, type: 'attack', rarity: 'common', icon: 'wax', target: true,
+    ops: [{ hit: 4 }, { selfDamage: 1 }], up: { ops: [{ hit: 6 }, { selfDamage: 1 }] },
+    flavor: 'It cools in your hand as you use it.',
+  },
+  {
+    id: 'sting-and-run', name: 'Sting and Run', cost: 1, type: 'attack', rarity: 'common', icon: 'wing', target: true,
+    ops: [{ hit: 6 }, { draw: 1 }], up: { ops: [{ hit: 8 }, { draw: 1 }] },
+    flavor: 'One jab, then the next idea.',
+  },
+  {
+    id: 'mend-bite', name: 'Mend Bite', cost: 1, type: 'attack', rarity: 'common', icon: 'nurse', target: true,
+    ops: [{ hit: 5, drain: 3 }], up: { ops: [{ hit: 7, drain: 4 }] },
+    flavor: 'The hive heals from whatever it eats.',
+  },
+  {
+    id: 'frame-knock', name: 'Frame Knock', cost: 1, type: 'attack', rarity: 'common', icon: 'hammer', target: true,
+    ops: [{ hit: 6 }, { foeStatus: 'cracked', n: 1 }], up: { ops: [{ hit: 8 }, { foeStatus: 'cracked', n: 2 }] },
+    flavor: 'Knock on the shell and hear where it is hollow.',
+  },
+  {
+    id: 'brood-swat', name: 'Brood Swat', cost: 1, type: 'attack', rarity: 'common', icon: 'swarm', target: true,
+    ops: [{ hit: 2, times: 3 }, { selfStatus: 'fervor', n: 1 }], up: { ops: [{ hit: 3, times: 3 }, { selfStatus: 'fervor', n: 1 }] },
+    flavor: 'Three small hits and a grudge to carry.',
+  },
+  {
+    id: 'honey-lance', name: 'Honey Lance', cost: 2, type: 'attack', rarity: 'common', icon: 'sting', target: true,
+    ops: [{ hit: 14 }, { selfDamage: 2 }], up: { ops: [{ hit: 18 }, { selfDamage: 2 }] },
+    flavor: 'Heavy, sweet, and badly balanced.',
+  },
+  {
+    id: 'comb-sledge', name: 'Comb Sledge', cost: 2, type: 'attack', rarity: 'common', icon: 'comb', target: true,
+    ops: [{ hit: 8, bonus: { gte: 12, add: 8 } }], up: { ops: [{ hit: 10, bonus: { gte: 12, add: 10 } }] },
+    flavor: 'Swing the wall you built.',
+  },
+  {
+    id: 'powder-kick', name: 'Powder Kick', cost: 1, type: 'attack', rarity: 'common', icon: 'pollen',
+    ops: [{ hit: 3, all: true }, { wax: 3 }], up: { ops: [{ hit: 4, all: true }, { wax: 4 }] },
+    flavor: 'A bootful of dust for everyone in the room.',
+  },
+  {
+    id: 'nurse-nip', name: 'Nurse Nip', cost: 1, type: 'attack', rarity: 'common', icon: 'nurse', target: true,
+    ops: [{ hit: 6 }, { heal: 3 }], up: { ops: [{ hit: 8 }, { heal: 5 }] },
+    flavor: 'A small bite, then a small bandage.',
+  },
+  {
+    id: 'wax-guardian', name: 'Wax Guardian', cost: 1, type: 'attack', rarity: 'common', icon: 'shield', target: true,
+    ops: [{ hit: 3 }, { wax: 6 }], up: { ops: [{ hit: 5 }, { wax: 8 }] },
+    flavor: 'Stand behind the shield you just made.',
+  },
+  {
+    id: 'double-dip', name: 'Double Dip', cost: 2, type: 'attack', rarity: 'common', icon: 'jar', target: true,
+    ops: [{ hit: 6, times: 2, drain: 3 }], up: { ops: [{ hit: 7, times: 2, drain: 4 }] },
+    flavor: 'Two scoops, and the second one is yours.',
+  },
+  {
+    id: 'wax-poultice', name: 'Wax Poultice', cost: 1, type: 'skill', rarity: 'common', icon: 'wax',
+    ops: [{ wax: 5 }, { heal: 3 }], up: { ops: [{ wax: 7 }, { heal: 5 }] },
+    flavor: 'Warm, clean, and it holds the cut closed.',
+  },
+  {
+    id: 'pollen-sniff', name: 'Pollen Sniff', cost: 1, type: 'skill', rarity: 'common', icon: 'pollen',
+    ops: [{ foeStatus: 'pollen', n: 2, all: true }, { draw: 1 }], up: { ops: [{ foeStatus: 'pollen', n: 3, all: true }, { draw: 1 }] },
+    flavor: 'Breathe it in, then find something useful.',
+  },
+  {
+    id: 'steady-wing', name: 'Steady Wing', cost: 0, type: 'skill', rarity: 'common', icon: 'wing',
+    ops: [{ selfStatus: 'fervor', n: 1 }], up: { ops: [{ selfStatus: 'fervor', n: 2 }] },
+    flavor: 'One clean beat, and the rest follow it.',
+  },
+  {
+    id: 'combside-mend', name: 'Combside Mend', cost: 2, type: 'skill', rarity: 'common', icon: 'nurse',
+    ops: [{ heal: 10 }], up: { ops: [{ heal: 14 }] },
+    flavor: 'Sit down. Let someone else carry the wax.',
+  },
+  {
+    id: 'amber-chip', name: 'Amber Chip', cost: 0, type: 'skill', rarity: 'common', icon: 'bead',
+    ops: [{ comb: 3 }], up: { ops: [{ comb: 5 }] },
+    flavor: 'A flake of the old wall, still hard.',
+  },
+  {
+    id: 'barbshell', name: 'Barbshell', cost: 2, type: 'skill', rarity: 'common', icon: 'barbs',
+    ops: [{ wax: 8 }, { selfStatus: 'barbs', n: 3 }], up: { ops: [{ wax: 10 }, { selfStatus: 'barbs', n: 4 }] },
+    flavor: 'Pull in your legs and let the shell speak.',
+  },
+  {
+    id: 'thrift', name: 'Thrift', cost: 0, type: 'skill', rarity: 'common', icon: 'draw',
+    ops: [{ draw: 1 }], up: { ops: [{ draw: 2 }] },
+    flavor: 'One more look at what you already have.',
+  },
+  {
+    id: 'wax-penny', name: 'Wax Penny', cost: 1, type: 'skill', rarity: 'common', icon: 'bead',
+    ops: [{ comb: 4 }, { draw: 1 }], up: { ops: [{ comb: 6 }, { draw: 1 }] },
+    flavor: 'Saved for a rainy season that never comes.',
+  },
+  {
+    id: 'huddle', name: 'Huddle', cost: 1, type: 'skill', rarity: 'common', icon: 'comb',
+    ops: [{ wax: 4 }, { selfStatus: 'haste', n: 1 }], up: { ops: [{ wax: 6 }, { selfStatus: 'haste', n: 1 }] },
+    flavor: 'Close together, the whole cluster hums faster.',
+  },
+  {
+    id: 'sticky-wall', name: 'Sticky Wall', cost: 1, type: 'skill', rarity: 'common', icon: 'waxed',
+    ops: [{ wax: 5 }, { foeStatus: 'waxed', n: 1, all: true }], up: { ops: [{ wax: 7 }, { foeStatus: 'waxed', n: 2, all: true }] },
+    flavor: 'Everything that touches it leaves something behind.',
+  },
+  {
+    id: 'winter-bank', name: 'Winter Bank', cost: 2, type: 'skill', rarity: 'common', icon: 'shield',
+    ops: [{ wax: 12 }], up: { ops: [{ wax: 16 }] },
+    flavor: 'Set the wall thick before the cold gets in.',
+  },
+  {
+    id: 'nurse-hum', name: 'Nurse Hum', cost: 1, type: 'skill', rarity: 'common', icon: 'nurse',
+    ops: [{ heal: 4 }, { draw: 1 }], up: { ops: [{ heal: 6 }, { draw: 1 }] },
+    flavor: 'The tune the nurseries keep all night.',
+  },
+  {
+    id: 'acid-dip', name: 'Acid Dip', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'crack', target: true,
+    ops: [{ hit: 6 }, { foeStatus: 'cracked', n: 2 }], up: { ops: [{ hit: 8 }, { foeStatus: 'cracked', n: 3 }] },
+    flavor: 'The shell softens where it lands.',
+  },
+  {
+    id: 'honey-thorns', name: 'Honey Thorns', cost: 1, type: 'skill', rarity: 'uncommon', icon: 'barbs',
+    ops: [{ selfStatus: 'barbs', n: 4 }, { wax: 3 }], up: { ops: [{ selfStatus: 'barbs', n: 6 }, { wax: 4 }] },
+    flavor: 'Sweet enough to touch, once.',
+  },
+  {
+    id: 'wax-lattice', name: 'Wax Lattice', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'comb',
+    ops: [{ waxFromComb: 0.8 }, { comb: 4 }], up: { ops: [{ waxFromComb: 1 }, { comb: 6 }] },
+    flavor: 'Fold the wall into a wall.',
+  },
+  {
+    id: 'echo-chamber', name: 'Echo Chamber', cost: 1, type: 'skill', rarity: 'uncommon', icon: 'jar',
+    ops: [{ comb: 5 }, { draw: 1 }], up: { ops: [{ comb: 7 }, { draw: 2 }] },
+    flavor: 'Say it once; the comb says it back.',
+  },
+  {
+    id: 'pollen-lance', name: 'Pollen Lance', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'pollen', target: true,
+    ops: [{ hit: 4 }, { foeStatus: 'pollen', n: 3 }], up: { ops: [{ hit: 6 }, { foeStatus: 'pollen', n: 4 }] },
+    flavor: 'Point it at the seam and breathe.',
+  },
+  {
+    id: 'comb-bloom', name: 'Comb Bloom', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'pollen',
+    ops: [{ multiply: 'pollen', all: true }], up: { cost: 1, ops: [{ multiply: 'pollen', all: true }] },
+    flavor: 'Every lung in the room fills at once.',
+  },
+  {
+    id: 'wax-armor', name: 'Wax Armor', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'plate',
+    ops: [{ wax: 12 }, { selfStatus: 'waxed', n: 2 }], up: { ops: [{ wax: 16 }, { selfStatus: 'waxed', n: 3 }] },
+    flavor: 'Heavy plate, and heavier to swing in.',
+  },
+  {
+    id: 'furious-guard', name: 'Furious Guard', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'shield', target: true,
+    ops: [{ hit: 4 }, { wax: 6 }, { selfStatus: 'fervor', n: 1 }], up: { ops: [{ hit: 6 }, { wax: 8 }, { selfStatus: 'fervor', n: 2 }] },
+    flavor: 'Hold the line, and get angrier holding it.',
+  },
+  {
+    id: 'drone-dance', name: 'Drone Dance', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'swarm',
+    ops: [{ hit: 4, all: true }, { selfStatus: 'haste', n: 1 }], up: { ops: [{ hit: 6, all: true }, { selfStatus: 'haste', n: 1 }] },
+    flavor: 'All of them at once, and all of them early.',
+  },
+  {
+    id: 'thick-honey', name: 'Thick Honey', cost: 1, type: 'skill', rarity: 'uncommon', icon: 'jar',
+    ops: [{ heal: 7 }, { wax: 4 }], up: { ops: [{ heal: 10 }, { wax: 6 }] },
+    flavor: 'Slow enough to spread, thick enough to stay.',
+  },
+  {
+    id: 'wax-echo', name: 'Wax Echo', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'wax',
+    ops: [{ wax: 8 }, { nectar: 1 }], up: { ops: [{ wax: 10 }, { nectar: 1 }] },
+    flavor: 'The wall answers the wall.',
+  },
+  {
+    id: 'stinger-sweep', name: 'Stinger Sweep', cost: 2, type: 'attack', rarity: 'uncommon', icon: 'sting',
+    ops: [{ hit: 6, all: true }], up: { ops: [{ hit: 9, all: true }] },
+    flavor: 'One long arc, and everyone ducks.',
+  },
+  {
+    id: 'nurse-cocoon', name: 'Nurse Cocoon', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'nurse',
+    ops: [{ heal: 8 }, { selfStatus: 'nurse', n: 4 }], up: { ops: [{ heal: 10 }, { selfStatus: 'nurse', n: 6 }] },
+    flavor: 'Wrap it up and let the hive do the rest.',
+  },
+  {
+    id: 'barbed-crown', name: 'Barbed Crown', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'thorn', target: true,
+    ops: [{ hit: 0, perBarbs: 6 }], up: { ops: [{ hit: 0, perBarbs: 8 }] },
+    flavor: 'Every thorn you wear, pointed one way.',
+  },
+  {
+    id: 'amber-lance', name: 'Amber Lance', cost: 2, type: 'attack', rarity: 'uncommon', icon: 'bead', target: true,
+    ops: [{ hit: 8 }, { combFromWax: 1 }, { draw: 1 }], up: { ops: [{ hit: 10 }, { combFromWax: 1 }, { draw: 2 }] },
+    flavor: 'Old resin, new point.',
+  },
+  {
+    id: 'swarm-tithe', name: 'Swarm Tithe', cost: 1, type: 'skill', rarity: 'uncommon', icon: 'swarm',
+    ops: [{ comb: 3 }, { foeStatus: 'pollen', n: 2, all: true }], up: { ops: [{ comb: 5 }, { foeStatus: 'pollen', n: 3, all: true }] },
+    flavor: 'The swarm takes its share in dust.',
+  },
+  {
+    id: 'glass-wing', name: 'Glass Wing', cost: 1, type: 'skill', rarity: 'uncommon', icon: 'wing',
+    ops: [{ selfStatus: 'haste', n: 2 }, { wax: 3 }], up: { ops: [{ selfStatus: 'haste', n: 3 }, { wax: 4 }] },
+    flavor: 'Thin enough to see through, fast enough to matter.',
+  },
+  {
+    id: 'royal-decree', name: 'Royal Decree', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'crown',
+    ops: [{ selfStatus: 'fervor', n: 3 }, { comb: 6 }], up: { ops: [{ selfStatus: 'fervor', n: 4 }, { comb: 8 }] },
+    flavor: 'It is not a request. The comb hardens around it.',
+  },
+  {
+    id: 'waxen-heart', name: 'Waxen Heart', cost: 2, type: 'skill', rarity: 'uncommon', icon: 'wax',
+    ops: [{ heal: 6 }, { wax: 6 }, { selfStatus: 'barbs', n: 3 }], up: { ops: [{ heal: 9 }, { wax: 8 }, { selfStatus: 'barbs', n: 4 }] },
+    flavor: 'It beats, slowly, and it does not forgive.',
+  },
+  {
+    id: 'sting-for-sting', name: 'Sting for Sting', cost: 1, type: 'attack', rarity: 'uncommon', icon: 'barbs', target: true,
+    ops: [{ hit: 8 }, { selfStatus: 'barbs', n: 2 }], up: { ops: [{ hit: 10 }, { selfStatus: 'barbs', n: 3 }] },
+    flavor: 'Trade one for two, if you are quick.',
+  },
+  {
+    id: 'queens-writ', name: "Queen's Writ", cost: 2, type: 'power', rarity: 'rare', icon: 'seal',
+    ops: [{ power: 'waxThrone' }], up: { cost: 1, ops: [{ power: 'waxThrone' }] },
+    flavor: 'Signed in wax, sealed in wax, enforced in wax.',
+  },
+  {
+    id: 'thorn-crown', name: 'Thorn Crown', cost: 2, type: 'power', rarity: 'rare', icon: 'thorn',
+    ops: [{ power: 'thornGarden' }], up: { cost: 1, ops: [{ power: 'thornGarden' }] },
+    flavor: 'It grows into you a little each day.',
+  },
+  {
+    id: 'grand-ripening', name: 'Grand Ripening', cost: 2, type: 'skill', rarity: 'rare', icon: 'jar',
+    ops: [{ foeStatus: 'pollen', n: 4, all: true }, { multiply: 'pollen', all: true }], up: { cost: 1, ops: [{ foeStatus: 'pollen', n: 4, all: true }, { multiply: 'pollen', all: true }] },
+    flavor: 'Everything in the frame comes due at once.',
+  },
+  {
+    id: 'last-ward', name: 'Last Ward', cost: 2, type: 'skill', rarity: 'rare', icon: 'shield',
+    ops: [{ wax: 20 }, { selfStatus: 'barbs', n: 6 }], up: { ops: [{ wax: 26 }, { selfStatus: 'barbs', n: 8 }] },
+    flavor: 'The door holds. You hold the door.',
+  },
+  {
+    id: 'fury-of-frame', name: 'Fury of the Frame', cost: 3, type: 'attack', rarity: 'rare', icon: 'swarm',
+    ops: [{ hit: 7, all: true, times: 2 }], up: { ops: [{ hit: 9, all: true, times: 2 }] },
+    flavor: 'The whole hive, twice.',
+  },
+  {
+    id: 'honey-verdict', name: 'Honey Verdict', cost: 2, type: 'attack', rarity: 'rare', icon: 'crown', target: true,
+    ops: [{ hit: 0, perHand: 7, drain: 8 }], up: { ops: [{ hit: 0, perHand: 9, drain: 10 }] },
+    flavor: 'Everything still in your hands, and all of it sweet.',
+  },
+  {
+    id: 'amber-tide', name: 'Amber Tide', cost: 1, type: 'skill', rarity: 'rare', icon: 'wax',
+    ops: [{ waxFromComb: 1 }, { draw: 2 }], up: { ops: [{ waxFromComb: 1 }, { draw: 3 }] },
+    flavor: 'The old wall runs, and you drink what it brings.',
+  },
+  {
+    id: 'queens-supper', name: "Queen's Supper", cost: 2, type: 'skill', rarity: 'rare', icon: 'nectar', exhaust: true,
+    ops: [{ heal: 12 }, { nectar: 2 }], up: { ops: [{ heal: 16 }, { nectar: 2 }] },
+    flavor: 'One seat at the table. You are the meal or the guest.',
+  },
+  {
+    id: 'stingstorm', name: 'Stingstorm', cost: 2, type: 'attack', rarity: 'rare', icon: 'sting',
+    ops: [{ hit: 0, perFervor: 4, all: true }], up: { ops: [{ hit: 0, perFervor: 5, all: true }] },
+    flavor: 'Every drop of anger, spread thin over everyone.',
+  },
+  {
+    id: 'wax-wing', name: 'Wax Wing', cost: 1, type: 'skill', rarity: 'rare', icon: 'wing',
+    ops: [{ draw: 3 }, { wax: 5 }], up: { ops: [{ draw: 4 }, { wax: 7 }] },
+    flavor: 'Melt it onto your back and the air gets easier.',
   },
 ];
 
@@ -372,6 +646,20 @@ const SEASON_OF = {
   'chorus-ward': 'spring', 'drone-hymn': 'summer', 'frost-comb': 'winter', 'honeyed-word': 'spring',
   'sting-duet': 'summer', 'amber-veil': 'winter', 'reaping-hook': 'autumn', 'first-thaw': 'spring',
   'swarm-choir': 'summer', 'larder-blessing': 'autumn', 'queens-anthem': 'spring',
+  'grit-sting': 'winter', 'wax-shiv': 'winter', 'sting-and-run': 'summer', 'mend-bite': 'spring',
+  'frame-knock': 'autumn', 'brood-swat': 'summer', 'honey-lance': 'summer', 'comb-sledge': 'autumn',
+  'powder-kick': 'autumn', 'nurse-nip': 'spring', 'wax-guardian': 'winter', 'double-dip': 'spring',
+  'wax-poultice': 'winter', 'pollen-sniff': 'summer', 'steady-wing': 'summer', 'combside-mend': 'spring',
+  'amber-chip': 'autumn', barbshell: 'winter', thrift: 'spring', 'wax-penny': 'autumn',
+  huddle: 'spring', 'sticky-wall': 'autumn', 'winter-bank': 'winter', 'nurse-hum': 'spring',
+  'acid-dip': 'autumn', 'honey-thorns': 'winter', 'wax-lattice': 'winter', 'echo-chamber': 'autumn',
+  'pollen-lance': 'summer', 'comb-bloom': 'spring', 'wax-armor': 'winter', 'furious-guard': 'summer',
+  'drone-dance': 'summer', 'thick-honey': 'autumn', 'wax-echo': 'winter', 'stinger-sweep': 'summer',
+  'nurse-cocoon': 'spring', 'barbed-crown': 'winter', 'amber-lance': 'autumn', 'swarm-tithe': 'summer',
+  'glass-wing': 'spring', 'royal-decree': 'autumn', 'waxen-heart': 'winter', 'sting-for-sting': 'summer',
+  'queens-writ': 'autumn', 'thorn-crown': 'winter', 'grand-ripening': 'spring', 'last-ward': 'winter',
+  'fury-of-frame': 'summer', 'honey-verdict': 'autumn', 'amber-tide': 'autumn', 'queens-supper': 'spring',
+  stingstorm: 'summer', 'wax-wing': 'winter',
 };
 
 const ECHO_OF = {
@@ -383,6 +671,11 @@ const ECHO_OF = {
   'royal-jelly': 0.5, 'thaw-hymn': 0.45, 'chorus-ward': 0.6, 'honeyed-word': 0.4,
   'drone-hymn': 0.45, 'sting-duet': 0.5, 'first-thaw': 0.4, 'queens-anthem': 0.5,
   'larder-blessing': 0.4, 'summer-swell': 0.4,
+  'sting-and-run': 0.4, 'wax-poultice': 0.45, 'pollen-sniff': 0.4, 'nurse-hum': 0.4,
+  'echo-chamber': 0.45, 'thick-honey': 0.5, 'glass-wing': 0.5, 'wax-echo': 0.4,
+  'stinger-sweep': 0.4, 'nurse-cocoon': 0.4, 'royal-decree': 0.4, 'waxen-heart': 0.4,
+  'queens-writ': 0.45, 'thorn-crown': 0.4, 'last-ward': 0.4, 'wax-wing': 0.5,
+  'amber-tide': 0.5, 'honey-verdict': 0.45,
 };
 
 // Cards that lay a strand on the weave: every third strand snaps into THE WEAVE BURST.
@@ -390,6 +683,9 @@ const WEAVE_OF = {
   'barb-jab': 1, 'twin-sting': 1, 'pollen-scatter': 1, 'pollen-dart': 1, 'swarm-rush': 1,
   'sting-duet': 1, 'wax-sling': 1, 'comb-cutter': 1, 'swarm-choir': 1, 'drone-hymn': 1,
   'frost-comb': 1, 'reaping-hook': 1, 'chorus-ward': 1,
+  'grit-sting': 1, 'brood-swat': 1, 'honey-lance': 1, 'comb-sledge': 1, 'powder-kick': 1,
+  'double-dip': 1, 'pollen-lance': 1, 'stinger-sweep': 1, 'barbed-crown': 1, 'sting-for-sting': 1,
+  'fury-of-frame': 1, stingstorm: 1, 'wax-echo': 1, 'amber-lance': 1, 'drone-dance': 1,
 };
 
 export const CARDS = CARDS_RAW.map((card) => ({

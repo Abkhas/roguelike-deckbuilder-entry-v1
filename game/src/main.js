@@ -3,7 +3,7 @@
 
 import { W, H, TUNING } from './config.js';
 import { resolveCard } from './content/cards.js';
-import { RELICS } from './content/relics.js';
+import { RELICS, relicMods } from './content/relics.js';
 import {
   newRun, enterRoom, completeRoom, rollCardChoices, deckCard, addRelic,
   heal, restHealAmount, eventContext, upgradeCard, removeCard, stokeHearth,
@@ -154,14 +154,17 @@ function grantRelic() {
 
 function openReward() {
   const { run, combat, combatRoom } = state;
-  run.hp = Math.max(1, combat.player.hp);
+  const mods = relicMods(run);
+  const fightHeal = mods.fightHeal ?? 0;
+  run.hp = Math.max(1, Math.min(run.maxHp, combat.player.hp + fightHeal));
   run.hearth = combat.hearth;
   run.score += combat.honey;
-  run.gold += combatRoom.gold ?? 0;
+  const gold = Math.round((combatRoom.gold ?? 0) * mods.goldMul);
+  run.gold += gold;
   run.kills += combat.enemies.length;
   const relic = grantRelic();
-  const cards = rollCardChoices(run, combatRoom.kind === 'elite' || combatRoom.boss, 3);
-  run.reward = { gold: combatRoom.gold ?? 0, cards, relic, boss: combatRoom.boss };
+  const cards = rollCardChoices(run, combatRoom.kind === 'elite' || combatRoom.boss, TUNING.cardRewardCount + (mods.cardRewardPlus ?? 0));
+  run.reward = { gold, cards, relic, boss: combatRoom.boss };
   state.rewardGiven = true;
   setScreen('reward');
   sfx('gold');

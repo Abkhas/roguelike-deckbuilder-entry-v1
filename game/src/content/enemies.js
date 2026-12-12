@@ -161,13 +161,159 @@ export const ENEMIES = {
       hymn: { name: 'Hive Hymn', intent: 'attack_defend', dmg: 14, wax: 24, selfStatus: { nurse: 4 } },
     },
   },
+
+  // ---------- deeper into each act: the comb keeps making more ----------
+  'wax-weevil': {
+    name: 'Wax Weevil', maxHp: [20, 24], kind: 'basic', art: 'mite', act: 1,
+    pattern: ['bore', 'bore', 'shell'],
+    moves: {
+      bore: { name: 'Bore', intent: 'attack_debuff', dmg: 4, foeStatus: { waxed: 1 } },
+      shell: { name: 'Shell', intent: 'defend', wax: 8 },
+    },
+  },
+  'honey-aphid': {
+    name: 'Honey Aphid', maxHp: [18, 22], kind: 'basic', art: 'grub', act: 1,
+    pattern: ['sip', 'sip', 'bloat'],
+    moves: {
+      sip: { name: 'Sip', intent: 'attack', dmg: 3, heal: 3 },
+      bloat: { name: 'Bloat', intent: 'buff', selfStatus: { fervor: 2 } },
+    },
+  },
+  'comb-spiderling': {
+    name: 'Comb Spiderling', maxHp: [24, 28], kind: 'basic', art: 'spider', act: 1,
+    pattern: ['web', 'bite', 'web'],
+    moves: {
+      web: { name: 'Web', intent: 'debuff', foeStatus: { waxed: 2 } },
+      bite: { name: 'Bite', intent: 'attack', dmg: 6 },
+    },
+  },
+  'dance-fly': {
+    name: 'Dance Fly', maxHp: [16, 20], kind: 'basic', art: 'wasp', act: 1,
+    pattern: ['dart', 'dart', 'whirl'],
+    moves: {
+      dart: { name: 'Dart', intent: 'attack', dmg: 2, times: 2 },
+      whirl: { name: 'Whirl', intent: 'attack', dmg: 5 },
+    },
+  },
+  'bark-beetle': {
+    name: 'Bark Beetle', maxHp: [34, 40], kind: 'basic', art: 'beetle', act: 1,
+    pattern: ['sap', 'gnaw', 'sap'],
+    moves: {
+      sap: { name: 'Sap', intent: 'defend', wax: 10 },
+      gnaw: { name: 'Gnaw', intent: 'attack', dmg: 8 },
+    },
+  },
+  'wax-colossus': {
+    name: 'Wax Colossus', maxHp: [70, 70], kind: 'elite', art: 'larva', act: 1,
+    pattern: ['harden', 'slam', 'harden', 'slam'],
+    moves: {
+      harden: { name: 'Harden', intent: 'defend', wax: 16, selfStatus: { barbs: 2 } },
+      slam: { name: 'Slam', intent: 'attack', dmg: 14 },
+    },
+  },
+  'glass-midge': {
+    name: 'Glass Midge', maxHp: [34, 38], kind: 'basic', art: 'moth', act: 2,
+    pattern: ['shimmer', 'cut'],
+    moves: {
+      shimmer: { name: 'Shimmer', intent: 'buff', selfStatus: { fervor: 2 } },
+      cut: { name: 'Cut', intent: 'attack', dmg: 4, times: 2 },
+    },
+  },
+  'amber-crab': {
+    name: 'Amber Crab', maxHp: [46, 52], kind: 'basic', art: 'guard', act: 2,
+    pattern: ['pinch', 'shell'],
+    moves: {
+      pinch: { name: 'Pinch', intent: 'attack', dmg: 9 },
+      shell: { name: 'Shell', intent: 'defend', wax: 14 },
+    },
+  },
+  'moth-priest': {
+    name: 'Moth Priest', maxHp: [38, 42], kind: 'basic', art: 'sentinel', act: 2,
+    pattern: ['chant', 'smite', 'chant'],
+    moves: {
+      chant: { name: 'Chant', intent: 'buff', selfStatus: { nurse: 3 } },
+      smite: { name: 'Smite', intent: 'attack_debuff', dmg: 7, foeStatus: { pollen: 2 } },
+    },
+  },
+  'wax-sculptor': {
+    name: 'Wax Sculptor', maxHp: [50, 54], kind: 'basic', art: 'weaver', act: 2,
+    pattern: ['mold', 'chisel', 'mold'],
+    moves: {
+      mold: { name: 'Mold', intent: 'defend', wax: 12, selfStatus: { barbs: 1 } },
+      chisel: { name: 'Chisel', intent: 'attack', dmg: 11 },
+    },
+  },
+  'queens-echo': {
+    name: "Queen's Echo", maxHp: [66, 66], kind: 'elite', art: 'glasswing', act: 2,
+    pattern: ['echo', 'pulse', 'echo', 'pulse'],
+    moves: {
+      echo: { name: 'Echo', intent: 'buff', selfStatus: { fervor: 2, barbs: 2 } },
+      pulse: { name: 'Pulse', intent: 'attack', dmg: 8, times: 2 },
+    },
+  },
+  'hive-priestess': {
+    name: 'Hive Priestess', maxHp: [72, 72], kind: 'elite', art: 'zealot', act: 2,
+    pattern: ['bless', 'sting', 'bless', 'sting'],
+    moves: {
+      bless: { name: 'Bless', intent: 'heal', heal: 10, selfStatus: { nurse: 3 } },
+      sting: { name: 'Sting', intent: 'attack_debuff', dmg: 12, foeStatus: { cracked: 2 } },
+    },
+  },
+  'crown-sentry': {
+    name: 'Crown Sentry', maxHp: [64, 70], kind: 'basic', art: 'soldier', act: 3,
+    pattern: ['spear', 'wall'],
+    moves: {
+      spear: { name: 'Spear', intent: 'attack', dmg: 14 },
+      wall: { name: 'Wall', intent: 'defend', wax: 18 },
+    },
+  },
+  'wax-pilgrim': {
+    name: 'Wax Pilgrim', maxHp: [56, 60], kind: 'basic', art: 'nurse', act: 3,
+    pattern: ['pray', 'lash'],
+    moves: {
+      pray: { name: 'Pray', intent: 'buff', selfStatus: { fervor: 3 } },
+      lash: { name: 'Lash', intent: 'attack', dmg: 10 },
+    },
+  },
+  'comb-heretic': {
+    name: 'Comb Heretic', maxHp: [62, 66], kind: 'basic', art: 'zealot', act: 3,
+    pattern: ['spit', 'spit', 'mend'],
+    moves: {
+      spit: { name: 'Spit', intent: 'attack_debuff', dmg: 8, foeStatus: { pollen: 2 } },
+      mend: { name: 'Mend', intent: 'heal', heal: 8 },
+    },
+  },
+  'amber-drake': {
+    name: 'Amber Drake', maxHp: [90, 90], kind: 'elite', art: 'warden', act: 3,
+    pattern: ['coil', 'breath', 'coil', 'breath'],
+    moves: {
+      coil: { name: 'Coil', intent: 'defend', wax: 20, selfStatus: { barbs: 3 } },
+      breath: { name: 'Breath', intent: 'attack', dmg: 6, times: 3 },
+    },
+  },
+  'royal-executioner': {
+    name: 'Royal Executioner', maxHp: [96, 96], kind: 'elite', art: 'hand', act: 3,
+    pattern: ['sentence', 'sentence', 'guard'],
+    moves: {
+      sentence: { name: 'Sentence', intent: 'attack_debuff', dmg: 18, foeStatus: { cracked: 2 } },
+      guard: { name: 'Guard', intent: 'defend', wax: 20, selfStatus: { fervor: 2 } },
+    },
+  },
+  'vesper-herald': {
+    name: 'Vesper Herald', maxHp: [86, 86], kind: 'elite', art: 'hornet', act: 3,
+    pattern: ['call', 'drill', 'call'],
+    moves: {
+      call: { name: 'Call', intent: 'buff', selfStatus: { fervor: 3, nurse: 2 } },
+      drill: { name: 'Drill', intent: 'attack', dmg: 7, times: 3 },
+    },
+  },
 };
 
 /** Which foes can appear in a fight, by act and weight. Elites and bosses are drawn separately. */
 export const ENCOUNTERS = {
-  1: { basic: ['comb-grub', 'wax-mite', 'stinging-drone', 'nurse-beetle'], elite: ['glutton-larva'], boss: 'salka' },
-  2: { basic: ['pollen-moth', 'mantis-cutter', 'hive-guard'], elite: ['silk-weaver', 'hornet-captain'], boss: 'prince' },
-  3: { basic: ['chitin-soldier', 'royal-nurse', 'amber-warden'], elite: ['queens-hand', 'wax-revenant'], boss: 'vesper' },
+  1: { basic: ['comb-grub', 'wax-mite', 'stinging-drone', 'nurse-beetle', 'wax-weevil', 'honey-aphid', 'comb-spiderling', 'dance-fly', 'bark-beetle'], elite: ['glutton-larva', 'wax-colossus'], boss: 'salka' },
+  2: { basic: ['pollen-moth', 'mantis-cutter', 'hive-guard', 'glass-midge', 'amber-crab', 'moth-priest', 'wax-sculptor'], elite: ['silk-weaver', 'hornet-captain', 'queens-echo', 'hive-priestess'], boss: 'prince' },
+  3: { basic: ['chitin-soldier', 'royal-nurse', 'amber-warden', 'crown-sentry', 'wax-pilgrim', 'comb-heretic'], elite: ['queens-hand', 'wax-revenant', 'amber-drake', 'royal-executioner', 'vesper-herald'], boss: 'vesper' },
 };
 
 export const enemyDef = (id) => ENEMIES[id];

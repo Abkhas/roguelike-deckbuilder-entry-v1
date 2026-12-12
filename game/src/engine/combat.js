@@ -410,6 +410,8 @@ export function beginPlayerTurn(combat) {
     if (power === 'amberCrown') combat.nectar += 1;
     if (power === 'combGarden') combat.comb = Math.min(combat.maxComb, combat.comb + 2);
     if (power === 'queensGaze') combat.player.status.fervor += 1;
+    if (power === 'waxThrone') combat.wax += 3;
+    if (power === 'thornGarden') combat.player.status.barbs += 1;
     if (power === 'pollenEngine') {
       for (const foe of livingEnemies(combat)) addStatus(foe, 'pollen', 1);
     }
@@ -432,6 +434,8 @@ export function endPlayerTurn(combat) {
 
   for (const foe of combat.enemies) {
     if (!foe.alive) continue;
+    // last turn's shell falls away before it acts, so a defend intent protects it through YOUR turn
+    foe.wax = 0;
     // what a foe's own turn does to itself first: pollen bites, nurse mends
     for (const effect of startOfTurn(foe)) {
       const idx = `e${combat.enemies.indexOf(foe)}`;
@@ -476,7 +480,6 @@ export function endPlayerTurn(combat) {
     }
     if (combat.phase !== 'player') break;
     decayTurn(foe);
-    foe.wax = 0;
     advanceIntent(foe);
   }
 

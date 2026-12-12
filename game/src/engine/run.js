@@ -185,6 +185,8 @@ export function addMaxHp(run, n) {
 export function addRelic(run, id) {
   if (!id || run.relics.includes(id)) return false;
   run.relics.push(id);
+  const bonus = relicDef(id).mods?.maxHp;
+  if (bonus) addMaxHp(run, bonus);
   return true;
 }
 
@@ -226,7 +228,7 @@ export function eventContext(run) {
       return pool.length ? run.rng.pick(pool).id : null;
     },
     addRandomCard: (rarity) => {
-      const pool = CARDS.filter((c) => c.rarity === rarity);
+      const pool = rarity ? CARDS.filter((c) => c.rarity === rarity) : CARDS;
       const pick = run.rng.pick(pool);
       deckCard(run, pick.id);
       return pick;
