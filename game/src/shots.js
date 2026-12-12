@@ -2,7 +2,7 @@
 // state the game can render: a run at the right point, with a deck, relics, gold and a fight in progress.
 // They progress in order: the title, a mid-run map, the frame's boss, and the end of a run.
 
-import { newRun, deckCard, addRelic } from './engine/run.js';
+import { newRun, deckCard, addRelic, seeCard, seeRelic, seeFoe, seeEvent } from './engine/run.js';
 import { nextNodes } from './engine/map.js';
 import { createCombat } from './engine/combat.js';
 import { addStatus } from './engine/status.js';
@@ -20,6 +20,41 @@ const END_RELICS = [...MID_RELICS, 'chitin-plate', 'queens-thorn'];
 const END_DECK = [
   ...MID_DECK, 'heavy-strike', 'twin-sting', 'sweet-hunger', 'pollen-engine', 'queens-gaze', 'crack-the-comb', 'last-sting',
 ];
+
+// What the run had already met at each point, on top of the deck and relics it carries. The four
+// shots are one run, so the codex only grows: map < boss < cover = end.
+const MID_CODEX = {
+  cards: ['wax-seal', 'shield-stab', 'swarm-rush', 'nurse-drone', 'sting-volley', 'hive-ward', 'sip', 'pollen-cloud', 'amber-ledger', 'glaze'],
+  relics: ['pollen-sachet', 'comb-chisel', 'bent-spoon'],
+  foes: ['comb-grub', 'wax-mite', 'stinging-drone', 'nurse-beetle', 'bark-beetle', 'pollen-moth', 'mantis-cutter', 'glass-midge', 'salka'],
+  events: ['drowned-larder', 'wax-scribe'],
+};
+
+const BOSS_CODEX = {
+  cards: MID_CODEX.cards,
+  relics: MID_CODEX.relics,
+  foes: [...MID_CODEX.foes, 'hive-guard', 'silk-weaver', 'hornet-captain', 'queens-echo', 'wax-sculptor'],
+  events: [...MID_CODEX.events, 'broken-honeyfall'],
+};
+
+const END_CODEX = {
+  cards: [...MID_CODEX.cards,
+    'molt', 'syrup-sling', 'snap-jaw', 'bristle', 'hardening', 'fervent-hymn', 'syrup-trap', 'pollen-bloom',
+    'sweet-revenge', 'drone-rush', 'sticky-sap', 'royal-jelly', 'waxblade', 'frenzy', 'pollen-veil', 'hardshell',
+    'comb-press', 'swarmlord', 'queen-verdict', 'comb-cascade', 'amber-crown', 'comb-garden', 'pollen-plague',
+    'wax-colossus', 'thaw-hymn', 'summer-swell', 'autumn-tithe', 'winter-shroud'],
+  relics: [...MID_CODEX.relics, 'nurses-kit', 'amber-bead', 'barbs-charm', 'old-hive-key', 'candle-stub', 'royal-jelly-jar'],
+  foes: [...BOSS_CODEX.foes, 'prince', 'vesper', 'chitin-soldier', 'royal-nurse', 'amber-warden', 'crown-sentry',
+    'wax-pilgrim', 'comb-heretic', 'queens-hand', 'wax-revenant', 'amber-drake', 'royal-executioner', 'vesper-herald'],
+  events: [...BOSS_CODEX.events, 'larval-choir', 'glass-market', 'winter-census', 'empty-throne'],
+};
+
+function stageCodex(run, codex) {
+  for (const id of codex.cards) seeCard(run, id);
+  for (const id of codex.relics) seeRelic(run, id);
+  for (const id of codex.foes) seeFoe(run, id);
+  for (const id of codex.events) seeEvent(run, id);
+}
 
 function buildDeck(run, ids, upgrades = []) {
   run.deck = [];
@@ -62,6 +97,7 @@ function stageMap() {
   // a little of the other branch, so the map looks walked
   const side = actMap.rows[1][0].id;
   if (!run.visited.includes(side)) run.visited.push(side);
+  stageCodex(run, MID_CODEX);
 
   return { screen: 'map', run };
 }
@@ -70,6 +106,7 @@ function stageFight(opts) {
   const {
     seed, act, floor, row, boss, hp, bossHp, turn, intent, upgrades, rows, gold = 214,
     deck = MID_DECK, relics = MID_RELICS, nectar = 2, hearth = 7, maxHp = 80, score = 388, hand,
+    codex = MID_CODEX,
   } = opts;
   const run = runWithDeck(seed, deck, relics, upgrades);
   run.act = act;
@@ -84,6 +121,8 @@ function stageFight(opts) {
   run.currentNode = run.visited[run.visited.length - 1];
 
   const combat = createCombat(run, [boss], 'boss', run.rng);
+  seeFoe(run, boss);
+  stageCodex(run, codex);
   combat.turn = turn;
   combat.season = 2;
   combat.nectar = nectar;
@@ -132,7 +171,7 @@ function stageFight(opts) {
 function stageBoss() {
   return stageFight({
     seed: 'honey-boss', act: 2, floor: 6, row: 5, boss: 'prince', intent: 'cut',
-    hp: 47, bossHp: 118, turn: 7, upgrades: [1, 4, 9, 12, 15], rows: 6,
+    hp: 47, bossHp: 118, turn: 7, upgrades: [1, 4, 9, 12, 15], rows: 6, codex: BOSS_CODEX,
   });
 }
 
@@ -143,7 +182,7 @@ function stageCover() {
   return stageFight({
     seed: 'honey-cover', act: 3, floor: 12, row: 11, boss: 'vesper', intent: 'sceptre',
     hp: 54, maxHp: 84, bossHp: 268, turn: 9, upgrades: [2, 5, 8, 12], rows: 12,
-    deck: END_DECK, relics: END_RELICS, nectar: 6, hearth: 4, gold: 141, score: 388,
+    deck: END_DECK, relics: END_RELICS, nectar: 6, hearth: 4, gold: 141, score: 388, codex: END_CODEX,
     hand: [
       { uid: 'h1', id: 'honeycomb', upgraded: false },
       { uid: 'h2', id: 'crack-the-comb', upgraded: false },
@@ -164,6 +203,7 @@ function stageEnd() {
   run.hearth = 4;
   run.score = 412;
   run.visited = run.acts.flatMap((m) => m.rows.map((row) => row[0].id)).slice(0, 36);
+  stageCodex(run, END_CODEX);
   run.outcome = 'victory';
   return { screen: 'victory', run, victory: true };
 }

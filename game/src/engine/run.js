@@ -4,7 +4,7 @@
 import { TUNING } from '../config.js';
 import { CARDS, STARTER_DECK, cardDef } from '../content/cards.js';
 import { RELICS, relicDef, relicMods } from '../content/relics.js';
-import { ENCOUNTERS } from '../content/enemies.js';
+import { ENCOUNTERS, ENEMIES } from '../content/enemies.js';
 import { EVENTS, pickEvents } from '../content/events.js';
 import { generateMap, nodeById, nextNodes, NODE_INFO } from './map.js';
 import { createRandom } from '../random.js';
@@ -31,13 +31,43 @@ export function newRun(seed) {
     events: pickEvents(rng, 4),
     seenEvents: [],
     kills: 0, cardsPlayed: 0, damageDealt: 0,
+    // Everything this run has met, once each: the catalogue behind the codex counter.
+    codex: { cards: [], relics: [], foes: [], events: [] },
     outcome: null,
     shop: null,
     reward: null,
     restUsed: false,
   };
   run.available = run.acts[0].rows[0].map((n) => n.id);
+  for (const card of run.deck) seeCard(run, card.id);
   return run;
+}
+
+// ---------- the codex ----------
+
+const note = (list, id) => {
+  if (id && !list.includes(id)) list.push(id);
+};
+
+export const seeCard = (run, id) => note(run.codex.cards, id);
+export const seeRelic = (run, id) => note(run.codex.relics, id);
+export const seeFoe = (run, id) => note(run.codex.foes, id);
+export const seeEvent = (run, id) => note(run.codex.events, id);
+
+/** Seen and total per catalogue, counted from the content modules themselves. */
+export function codexTotals(run) {
+  const cx = run.codex;
+  const parts = [
+    ['CARDS', cx.cards.length, CARDS.length],
+    ['RELICS', cx.relics.length, RELICS.length],
+    ['FOES', cx.foes.length, Object.keys(ENEMIES).length],
+    ['EVENTS', cx.events.length, EVENTS.length],
+  ];
+  return {
+    parts,
+    seen: parts.reduce((s, p) => s + p[1], 0),
+    total: parts.reduce((s, p) => s + p[2], 0),
+  };
 }
 
 export const actMap = (run) => run.acts[run.act - 1];
@@ -57,7 +87,9 @@ export function enterRoom(run, nodeId) {
   run.restUsed = false;
 
   if (node.type === 'skirmish' || node.type === 'elite' || node.type === 'boss') {
-    return { kind: node.type, ...rollEncounter(run, node.type) };
+    const encounter = rollEncounter(run, node.type);
+    for (const foe of encounter.foes) seeFoe(run, foe);
+    return { kind: node.type, ...encounter };
   }
   if (node.type === 'market') {
     run.shop = rollShop(run);
@@ -67,6 +99,7 @@ export function enterRoom(run, nodeId) {
     const pool = run.events.filter((e) => !run.seenEvents.includes(e.id));
     const event = (pool.length ? pool : EVENTS)[Math.floor(run.rng.next() * (pool.length || EVENTS.length))];
     run.seenEvents.push(event.id);
+    seeEvent(run, event.id);
     run.activeEvent = event.id;
     return { kind: 'drift', event };
   }
@@ -129,6 +162,7 @@ export function rollCardChoices(run, elite = false, count = 3) {
     if (!options.length) continue;
     const card = run.rng.pick(options);
     used.add(card.id);
+    seeCard(run, card.id);
     picks.push(card);
   }
   return picks;
@@ -143,11 +177,14 @@ export function rollShop(run) {
     sold: false,
   }));
   const owned = new Set(run.relics);
-  const relics = run.rng.shuffle(RELICS.filter((r) => r.rarity !== 'boss' && !owned.has(r.id))).slice(0, 2).map((relic) => ({
-    relic,
-    price: Math.round((relic.rarity === 'rare' ? 148 : 100) * discount),
-    sold: false,
-  }));
+  const relics = run.rng.shuffle(RELICS.filter((r) => r.rarity !== 'boss' && !owned.has(r.id))).slice(0, 2).map((relic) => {
+    seeRelic(run, relic.id);
+    return {
+      relic,
+      price: Math.round((relic.rarity === 'rare' ? 148 : 100) * discount),
+      sold: false,
+    };
+  });
   return { cards, relics, removePrice: Math.round(75 * discount) };
 }
 
@@ -156,6 +193,7 @@ export function rollShop(run) {
 export const deckCard = (run, id, upgraded = false) => {
   const instance = { uid: mkUid(), id, upgraded };
   run.deck.push(instance);
+  seeCard(run, id);
   return instance;
 };
 
@@ -185,6 +223,7 @@ export function addMaxHp(run, n) {
 export function addRelic(run, id) {
   if (!id || run.relics.includes(id)) return false;
   run.relics.push(id);
+  seeRelic(run, id);
   const bonus = relicDef(id).mods?.maxHp;
   if (bonus) addMaxHp(run, bonus);
   return true;
@@ -225,7 +264,10 @@ export function eventContext(run) {
     hearth: (n) => stokeHearth(run, n),
     randomRelic: (rarity) => {
       const pool = RELICS.filter((r) => r.rarity === rarity && !owned.has(r.id));
-      return pool.length ? run.rng.pick(pool).id : null;
+      if (!pool.length) return null;
+      const id = run.rng.pick(pool).id;
+      seeRelic(run, id);
+      return id;
     },
     addRandomCard: (rarity) => {
       const pool = rarity ? CARDS.filter((c) => c.rarity === rarity) : CARDS;

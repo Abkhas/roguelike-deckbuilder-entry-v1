@@ -10,6 +10,7 @@ import {
 import { drawGlyph } from './art.js';
 import { drawCard } from './cards.js';
 import { relicDef } from '../content/relics.js';
+import { codexTotals } from '../engine/run.js';
 
 // ---------------------------------------------------------------- shared furniture
 
@@ -697,6 +698,11 @@ export function drawEnd(ctx, state) {
     text(ctx, label, sx + 48, 438, { size: 8, align: 'center', color: '#c09560', spacing: 1.4, font: FONT.small });
     sx += 108;
   }
+
+  const codex = codexTotals(run);
+  text(ctx, `CODEX ${codex.seen}/${codex.total} SEEN`, W / 2, 472, {
+    size: 10, align: 'center', weight: 'bold', color: '#c9a06a', font: FONT.mono, spacing: 0.8,
+  });
 
   button(ctx, layout.again, victory ? 'CLIMB AGAIN' : 'TRY AGAIN', {
     hover: state.ui.hoverAgain, tone: victory ? 'gold' : 'rose', size: 15,

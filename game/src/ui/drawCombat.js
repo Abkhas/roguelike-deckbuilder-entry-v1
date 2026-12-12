@@ -12,6 +12,7 @@ import { drawCard, drawCardBack } from './cards.js';
 import { drawBackdrop } from './backdrop.js';
 import { drawFeedback } from './fx.js';
 import { relicDef, RELICS } from '../content/relics.js';
+import { codexTotals } from '../engine/run.js';
 import { ENCOUNTERS, enemyDef, ENEMIES } from '../content/enemies.js';
 import { EVENTS } from '../content/events.js';
 
@@ -722,12 +723,13 @@ function drawSpecStrip(ctx) {
 
 // What you carry, by name, with the effect each one is actually doing to this fight.
 function drawRelicTray(ctx, run) {
-  if (!run.relics.length) return;
+  if (!run.relics.length) return 112;
   const x = 810;
   const y = 112;
   const w = 202;
-  const rowH = 32;
-  const h = 26 + run.relics.length * rowH;
+  const rowH = 28;
+  const pair = relicPair(run.relics);
+  const h = 26 + run.relics.length * rowH + (pair ? 24 : 0);
   roundRect(ctx, x, y, w, h, 8);
   ctx.fillStyle = 'rgba(16,8,3,0.86)';
   ctx.fill();
@@ -741,15 +743,69 @@ function drawRelicTray(ctx, run) {
   for (const id of run.relics) {
     const def = relicDef(id);
     ctx.beginPath();
-    ctx.arc(x + 17, ry + 10, 8, 0, Math.PI * 2);
+    ctx.arc(x + 17, ry + 9, 8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(58,30,10,0.95)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,200,120,0.55)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    drawGlyph(ctx, def.icon, x + 17, ry + 10, 5.5, '#ffd98f');
-    text(ctx, def.name.toUpperCase(), x + 30, ry + 7, { size: 7.6, weight: 'bold', color: '#ffe2b0', font: FONT.small, spacing: 0.5 });
-    wrap(ctx, def.text, x + 30, ry + 17, w - 40, 9, { size: 7, color: 'rgba(240,210,170,0.75)', font: FONT.body });
+    drawGlyph(ctx, def.icon, x + 17, ry + 9, 5.5, '#ffd98f');
+    text(ctx, def.name.toUpperCase(), x + 30, ry + 6, { size: 7.6, weight: 'bold', color: '#ffe2b0', font: FONT.small, spacing: 0.5 });
+    wrap(ctx, def.text, x + 30, ry + 15, w - 40, 8.5, { size: 7, color: 'rgba(240,210,170,0.75)', font: FONT.body });
+    ry += rowH;
+  }
+
+  // The two held relics that multiply against each other, priced: each factor and the product the
+  // fight actually uses (relicMods multiplies the same way).
+  if (pair) {
+    text(ctx, `${pair.a.toUpperCase()} + ${pair.b.toUpperCase()}`, x + 10, ry + 7, {
+      size: 7, weight: 'bold', color: '#ffe2b0', font: FONT.small, spacing: 0.3,
+    });
+    text(ctx, `${pair.label} ${pair.x} \u00d7 ${pair.y} = ${pair.net}`, x + 10, ry + 17, {
+      size: 6.9, color: pair.net > 1 === (pair.key === 'dmgTakenMul') ? '#ff9a6a' : '#8fd0da', font: FONT.mono,
+    });
+  }
+  return y + h;
+}
+
+const PAIR_KEYS = [['dmgTakenMul', 'TAKEN'], ['goldMul', 'GOLD']];
+
+function relicPair(ids) {
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let j = i + 1; j < ids.length; j += 1) {
+      const a = relicDef(ids[i]);
+      const b = relicDef(ids[j]);
+      for (const [key, label] of PAIR_KEYS) {
+        const x = a.mods?.[key];
+        const y = b.mods?.[key];
+        if (!x || !y) continue;
+        return { a: a.name, b: b.name, key, label, x, y, net: +(x * y).toFixed(3) };
+      }
+    }
+  }
+  return null;
+}
+
+// How much of the hive this run has met, counted from the content modules and the run's own log.
+function drawCodex(ctx, run, y) {
+  const { parts, seen, total } = codexTotals(run);
+  const x = 810;
+  const w = 202;
+  const rowH = 9.5;
+  const h = 22 + parts.length * rowH;
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fillStyle = 'rgba(16,8,3,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,120,0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  caps(ctx, 'CODEX', x + 10, y + 13, { size: 7.5, color: '#c2925a', spacing: 1.6 });
+  text(ctx, `${seen}/${total}`, x + w - 10, y + 13, { size: 8, align: 'right', weight: 'bold', color: '#ffe2b0', font: FONT.mono });
+  let ry = y + 24;
+  for (const [label, n, max] of parts) {
+    text(ctx, label, x + 10, ry, { size: 7.2, weight: 'bold', color: '#a87c4c', font: FONT.small, spacing: 0.8 });
+    bar(ctx, x + 56, ry - 4.5, 96, 3.5, n / max, { fill: '#c9820f', fillTop: '#ffd071', fillBottom: '#8a530c' });
+    text(ctx, `${n}/${max}`, x + w - 10, ry, { size: 7.8, align: 'right', color: '#e8c79a', font: FONT.mono });
     ry += rowH;
   }
 }
@@ -762,11 +818,8 @@ function incomingFor(foe, combat) {
   return { per, times, total: per * times };
 }
 
-// Replay the hand through the real engine on a throwaway copy of the fight and read the exact deltas
-// back out. Nothing here is estimated: every number is what playCard/hurtPlayer would do.
-export function planPreview(combat, limit = 4) {
-  if (combat.phase !== 'player') return null;
-  const clone = {
+function cloneCombat(combat) {
+  return {
     ...combat,
     player: { ...combat.player, status: { ...combat.player.status } },
     enemies: combat.enemies.map((e) => ({ ...e, status: { ...e.status } })),
@@ -777,11 +830,16 @@ export function planPreview(combat, limit = 4) {
     echoes: combat.echoes.map((e) => ({ ...e })),
     feedback: [],
   };
+}
+
+// Replay one order of the hand through the real engine on a throwaway copy of the fight and read the
+// exact deltas back out. Nothing here is estimated: every number is what playCard/hurtPlayer would do.
+function replayLine(combat, order) {
+  const clone = cloneCombat(combat);
   const living = () => clone.enemies.find((e) => e.alive) ?? null;
   const startHp = living()?.hp ?? 0;
   const steps = [];
-  for (const card of combat.hand.slice()) {
-    if (steps.length >= limit) break;
+  for (const card of order) {
     const def = resolveCard(card);
     const before = { hp: living()?.hp ?? 0, wax: clone.wax, comb: clone.comb };
     const targetIndex = Math.max(0, clone.enemies.findIndex((e) => e.alive));
@@ -793,17 +851,78 @@ export function planPreview(combat, limit = 4) {
     });
     if (!living()) break;
   }
-  if (!steps.length) return null;
   const last = steps[steps.length - 1];
+  if (!last) return null;
   const foe = living();
-  const incoming = foe ? incomingFor(foe, clone) : null;
-  const block = clone.wax + clone.comb;
   return {
-    steps, startHp, endHp: last.hpAfter, dealt: startHp - last.hpAfter, kill: !foe,
+    steps, startHp, endHp: last.hpAfter, dealt: startHp - last.hpAfter, kill: !foe, foe,
+    wax: clone.wax, comb: clone.comb, clone,
+  };
+}
+
+function* orders(n) {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  function* walk(k) {
+    if (k === n) { yield idx.slice(); return; }
+    for (let i = k; i < n; i += 1) {
+      [idx[k], idx[i]] = [idx[i], idx[k]];
+      yield* walk(k + 1);
+      [idx[k], idx[i]] = [idx[i], idx[k]];
+    }
+  }
+  yield* walk(0);
+}
+
+// The same hand replayed in every order: the closest different line, priced against this one. Every
+// order is a real replay, so the result is cached on the fight state that decides it.
+let altCache = null;
+function altLine(combat, n, main) {
+  if (n < 2) return null;
+  const key = JSON.stringify([
+    n, main.dealt, main.kill, combat.turn, combat.season, combat.wax, combat.comb, combat.nectar,
+    combat.player.hp, combat.player.status, combat.mods,
+    combat.enemies.map((e) => [e.hp, e.alive, e.wax, e.status]),
+    combat.hand.map((c) => [c.uid, c.id, c.upgraded]), combat.echoes.length,
+  ]);
+  if (altCache?.key === key) return altCache.value;
+  const value = searchAlt(combat, n, main);
+  altCache = { key, value };
+  return value;
+}
+
+function searchAlt(combat, n, main) {
+  const mainKey = `${main.dealt}|${main.kill}`;
+  let best = null;
+  for (const order of orders(n)) {
+    const line = replayLine(combat, order.map((i) => combat.hand[i]));
+    if (!line) continue;
+    const key = `${line.dealt}|${line.kill}`;
+    if (key === mainKey) continue;
+    if (!best || line.dealt > best.line.dealt) best = { line, order };
+  }
+  if (!best) return null;
+  const { line, order } = best;
+  const incoming = line.foe ? incomingFor(line.foe, line.clone) : null;
+  const block = line.wax + line.comb;
+  return {
+    order: order.map((i) => i + 1), dealt: line.dealt, kill: line.kill,
+    hpLeft: line.foe?.hp ?? 0, hpLoss: Math.max(0, (incoming?.total ?? 0) - block),
+  };
+}
+
+export function planPreview(combat, limit = 4) {
+  if (combat.phase !== 'player') return null;
+  const main = replayLine(combat, combat.hand.slice(0, limit));
+  if (!main) return null;
+  const incoming = main.foe ? incomingFor(main.foe, main.clone) : null;
+  const block = main.wax + main.comb;
+  return {
+    steps: main.steps, startHp: main.startHp, endHp: main.endHp, dealt: main.dealt, kill: main.kill,
     foeName: combat.enemies[0]?.name ?? 'THE FOE',
-    incoming, block, wax: clone.wax, comb: clone.comb,
+    incoming, block, wax: main.wax, comb: main.comb,
     hpLoss: Math.max(0, (incoming?.total ?? 0) - block),
-    echoDmg: echoPreview(clone).reduce((s, e) => s + e.dmg, 0),
+    echoDmg: echoPreview(main.clone).reduce((s, e) => s + e.dmg, 0),
+    alt: altLine(combat, Math.min(limit, combat.hand.length), main),
   };
 }
 
@@ -815,7 +934,7 @@ function drawPlan(ctx, combat) {
   const w = 302;
   const lineH = 12.5;
   const footers = plan.kill ? 1 : plan.incoming ? 2 : 0;
-  const h = 28 + plan.steps.length * lineH + 7 + (footers + (plan.echoDmg ? 1 : 0) + 1) * lineH + 5;
+  const h = 28 + plan.steps.length * lineH + 7 + (footers + (plan.echoDmg ? 1 : 0) + 1 + (plan.alt ? 1 : 0)) * lineH + 5;
   roundRect(ctx, x, y, w, h, 8);
   ctx.fillStyle = 'rgba(16,8,3,0.88)';
   ctx.fill();
@@ -824,7 +943,7 @@ function drawPlan(ctx, combat) {
   ctx.stroke();
 
   caps(ctx, 'THE LINE', x + 10, y + 15, { size: 7.5, color: '#c2925a', spacing: 1.8 });
-  text(ctx, 'exact math, replayed through the engine', x + w - 10, y + 15, { size: 6.8, align: 'right', color: '#7d5c38', font: FONT.mono });
+  text(ctx, 'exact math, replayed through the engine', x + w - 10, y + 15, { size: 6.8, align: 'right', color: '#94704a', font: FONT.mono });
 
   let ry = y + 27;
   plan.steps.forEach((s, i) => {
@@ -870,6 +989,12 @@ function drawPlan(ctx, combat) {
     value(`${plan.dealt} DMG \u00b7 ${plan.hpLoss} HP TAKEN`, '#ffe3a0');
     ry += lineH;
   }
+  if (plan.alt) {
+    const better = plan.alt.dealt > plan.dealt;
+    const color = better ? '#8fe0a0' : '#c9a06a';
+    label(better ? 'BETTER ORDER' : 'ALT ORDER', color);
+    value(`${plan.alt.order.join('\u00b7')}  ${plan.alt.dealt} DMG${plan.alt.kill ? ' \u00b7 KILL' : ` \u00b7 ${plan.alt.hpLeft} HP LEFT`}`, color);
+  }
 }
 
 export function drawCombat(ctx, state) {
@@ -893,7 +1018,7 @@ export function drawCombat(ctx, state) {
   drawWheel(ctx, combat);
   drawFork(ctx, combat, layout, state.ui.hoverFork);
   drawEchoRail(ctx, combat, layout);
-  drawRelicTray(ctx, run);
+  drawCodex(ctx, run, drawRelicTray(ctx, run) + 6);
   drawPlan(ctx, combat);
   drawWeave(ctx, combat, layout);
   drawCastTrail(ctx, state);
