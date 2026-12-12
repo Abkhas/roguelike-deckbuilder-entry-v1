@@ -17,6 +17,10 @@ const MID_RELICS = ['thimble-cup', 'wax-dipper', 'honey-jar', 'workers-strap'];
 
 const END_RELICS = [...MID_RELICS, 'chitin-plate', 'queens-thorn'];
 
+const END_DECK = [
+  ...MID_DECK, 'heavy-strike', 'twin-sting', 'sweet-hunger', 'pollen-engine', 'queens-gaze', 'crack-the-comb', 'last-sting',
+];
+
 function buildDeck(run, ids, upgrades = []) {
   run.deck = [];
   ids.forEach((id, i) => {
@@ -65,34 +69,35 @@ function stageMap() {
 function stageFight(opts) {
   const {
     seed, act, floor, row, boss, hp, bossHp, turn, intent, upgrades, rows, gold = 214,
+    deck = MID_DECK, relics = MID_RELICS, nectar = 2, hearth = 7, maxHp = 80, score = 388, hand,
   } = opts;
-  const run = runWithDeck(seed, MID_DECK, MID_RELICS, upgrades);
+  const run = runWithDeck(seed, deck, relics, upgrades);
   run.act = act;
   run.hp = hp;
-  run.maxHp = 80;
+  run.maxHp = maxHp;
   run.gold = gold;
   run.floor = floor;
   run.row = row;
-  run.hearth = 7;
-  run.score = 388;
+  run.hearth = hearth;
+  run.score = score;
   run.visited = run.acts[act - 1].rows.slice(0, rows).map((r) => r[0].id);
   run.currentNode = run.visited[run.visited.length - 1];
 
   const combat = createCombat(run, [boss], 'boss', run.rng);
   combat.turn = turn;
   combat.season = 2;
-  combat.nectar = 2;
+  combat.nectar = nectar;
   combat.comb = 22;
   combat.wax = 7;
   combat.honey = 19;
   combat.weave = 2;
-  combat.hearth = 7;
+  combat.hearth = hearth;
   combat.echoes = [
     { cardId: 'wax-sling', name: 'Wax Sling', icon: 'bead', season: 'autumn', mult: 0.4, ops: [{ hit: 6 }], targetIndex: 0 },
     { cardId: 'honeycomb', name: 'Honeycomb', icon: 'jar', season: 'autumn', mult: 0.45, ops: [{ comb: 7 }], targetIndex: 0 },
     { cardId: 'barb-jab', name: 'Barb Jab', icon: 'sting', season: 'summer', mult: 0.4, ops: [{ hit: 4, weave: 1 }], targetIndex: 0 },
   ];
-  combat.player.hp = 47;
+  combat.player.hp = run.hp;
   combat.player.status.fervor = 2;
   combat.player.status.barbs = 2;
 
@@ -106,14 +111,15 @@ function stageFight(opts) {
   addStatus(foe, 'cracked', 2);
   addStatus(foe, 'fervor', 2);
 
-  combat.hand = [
+  combat.hand = hand ?? [
     { uid: 'h1', id: 'wax-sling', upgraded: false },
     { uid: 'h2', id: 'comb-cutter', upgraded: true },
     { uid: 'h3', id: 'honeycomb', upgraded: false },
     { uid: 'h4', id: 'twin-sting', upgraded: false },
     { uid: 'h5', id: 'barb-jab', upgraded: false },
   ];
-  combat.draw = Array.from({ length: 12 }, (_, i) => ({ uid: `d${i}`, id: 'barb-jab', upgraded: false }));
+  // the piles add up to the run's deck, so the header's DECK count matches the other shots.
+  combat.draw = Array.from({ length: Math.max(0, run.deck.length - combat.hand.length - 1) }, (_, i) => ({ uid: `d${i}`, id: 'barb-jab', upgraded: false }));
   combat.discard = [{ uid: 'x1', id: 'heavy-strike', upgraded: false }];
   combat.feedback = [
     { target: 'e0', text: '-23', type: 'damage', age: 0.18 },
@@ -131,16 +137,25 @@ function stageBoss() {
 }
 
 // the cover: the last fight of the run, with all twelve cells of the frame climbed, so the road ends
-// at the crown under a named queen.
+// at the crown under a named queen. It shares the end screen's deck, relics, health and hearth, so
+// the four shots read as one run.
 function stageCover() {
   return stageFight({
     seed: 'honey-cover', act: 3, floor: 12, row: 11, boss: 'vesper', intent: 'sceptre',
-    hp: 47, bossHp: 268, turn: 9, upgrades: [2, 5, 8, 12], rows: 12,
+    hp: 54, maxHp: 84, bossHp: 268, turn: 9, upgrades: [2, 5, 8, 12], rows: 12,
+    deck: END_DECK, relics: END_RELICS, nectar: 6, hearth: 4, gold: 141, score: 388,
+    hand: [
+      { uid: 'h1', id: 'honeycomb', upgraded: false },
+      { uid: 'h2', id: 'crack-the-comb', upgraded: false },
+      { uid: 'h3', id: 'comb-cutter', upgraded: true },
+      { uid: 'h4', id: 'heavy-strike', upgraded: false },
+      { uid: 'h5', id: 'twin-sting', upgraded: false },
+    ],
   });
 }
 
 function stageEnd() {
-  const run = runWithDeck('honey-end', [...MID_DECK, 'heavy-strike', 'twin-sting', 'sweet-hunger', 'pollen-engine', 'queens-gaze', 'crack-the-comb', 'last-sting'], END_RELICS, [1, 4, 7, 9, 11, 13]);
+  const run = runWithDeck('honey-end', END_DECK, END_RELICS, [1, 4, 7, 9, 11, 13]);
   run.act = 3;
   run.hp = 54;
   run.maxHp = 84;

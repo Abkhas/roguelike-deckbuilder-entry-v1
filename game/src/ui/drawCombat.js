@@ -3,16 +3,17 @@
 // never guesses where something was drawn.
 
 import { W, H, COL, FONT, CARD, LAYOUT, SEASONS, TUNING, WEAVE } from '../config.js';
-import { resolveCard } from '../content/cards.js';
-import { statusChips } from '../engine/status.js';
-import { livingEnemies, forkQuote, echoPreview } from '../engine/combat.js';
-import { roundRect, text, caps, bar, chip, glow, dot, hex } from './theme.js';
+import { resolveCard, CARDS } from '../content/cards.js';
+import { statusChips, outgoingDamage } from '../engine/status.js';
+import { livingEnemies, forkQuote, echoPreview, playCard } from '../engine/combat.js';
+import { roundRect, text, caps, bar, chip, glow, dot, hex, wrap } from './theme.js';
 import { drawCreature, drawPlayer, drawGlyph } from './art.js';
 import { drawCard, drawCardBack } from './cards.js';
 import { drawBackdrop } from './backdrop.js';
 import { drawFeedback } from './fx.js';
-import { relicDef } from '../content/relics.js';
-import { ENCOUNTERS, enemyDef } from '../content/enemies.js';
+import { relicDef, RELICS } from '../content/relics.js';
+import { ENCOUNTERS, enemyDef, ENEMIES } from '../content/enemies.js';
+import { EVENTS } from '../content/events.js';
 
 const HAND_TOP = 402;
 const HAND_GAP = 116;
@@ -58,8 +59,8 @@ export function combatLayout(combat) {
     },
     rail: { x: 706, y: 56, w: 300, h: 48 },
     weave: { x: 22, y: 434 },
-    drawPile: { x: 20, y: 572 },
-    discardPile: { x: 954, y: 572 },
+    drawPile: { x: 20, y: 556 },
+    discardPile: { x: 954, y: 556 },
   };
 }
 
@@ -684,6 +685,193 @@ function drawEndTurn(ctx, state) {
   text(ctx, 'SPACE', x + w / 2, y + 38, { size: 8, align: 'center', color: 'rgba(58,28,4,0.65)', font: FONT.mono });
 }
 
+// ---------- the cover furniture: spec strip, relic tray, exact-math plan ----------
+
+// One line at the floor of every fight: how big this frame actually is, counted from the content
+// modules, so the number on the screen is the number in the game.
+function drawSpecStrip(ctx) {
+  const items = [
+    [`${CARDS.length}`, 'CARDS'],
+    [`${RELICS.length}`, 'RELICS'],
+    [`${Object.keys(ENEMIES).length}`, 'FOES'],
+    [`${EVENTS.length}`, 'EVENTS'],
+    [`${TUNING.acts} \u00d7 ${TUNING.roomsPerAct}`, 'ACTS \u00d7 FLOORS'],
+  ];
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,6,2,0.9)';
+  ctx.fillRect(0, H - 22, W, 22);
+  ctx.fillStyle = 'rgba(255,190,100,0.22)';
+  ctx.fillRect(0, H - 22, W, 1);
+  const gap = 26;
+  const parts = items.map(([n, label]) => {
+    ctx.font = `bold 9px ${FONT.mono}`;
+    const nw = ctx.measureText(n).width;
+    ctx.font = `bold 8px ${FONT.small}`;
+    const lw = ctx.measureText(label).width;
+    return { n, label, nw, w: nw + 5 + lw };
+  });
+  const total = parts.reduce((s, p) => s + p.w, 0) + gap * (parts.length - 1);
+  let x = W / 2 - total / 2;
+  for (const p of parts) {
+    text(ctx, p.n, x, H - 7.5, { size: 9, weight: 'bold', color: '#ffd98f', font: FONT.mono });
+    text(ctx, p.label, x + p.nw + 5, H - 7.5, { size: 8, weight: 'bold', color: '#a87c4c', font: FONT.small, spacing: 1 });
+    x += p.w + gap;
+  }
+  ctx.restore();
+}
+
+// What you carry, by name, with the effect each one is actually doing to this fight.
+function drawRelicTray(ctx, run) {
+  if (!run.relics.length) return;
+  const x = 810;
+  const y = 112;
+  const w = 202;
+  const rowH = 32;
+  const h = 26 + run.relics.length * rowH;
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fillStyle = 'rgba(16,8,3,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,120,0.3)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  caps(ctx, 'RELICS HELD', x + 10, y + 15, { size: 7.5, color: '#c2925a', spacing: 1.6 });
+  text(ctx, String(run.relics.length), x + w - 10, y + 15, { size: 8, align: 'right', color: '#d3aa70', font: FONT.mono });
+  let ry = y + 24;
+  for (const id of run.relics) {
+    const def = relicDef(id);
+    ctx.beginPath();
+    ctx.arc(x + 17, ry + 10, 8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(58,30,10,0.95)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,200,120,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    drawGlyph(ctx, def.icon, x + 17, ry + 10, 5.5, '#ffd98f');
+    text(ctx, def.name.toUpperCase(), x + 30, ry + 7, { size: 7.6, weight: 'bold', color: '#ffe2b0', font: FONT.small, spacing: 0.5 });
+    wrap(ctx, def.text, x + 30, ry + 17, w - 40, 9, { size: 7, color: 'rgba(240,210,170,0.75)', font: FONT.body });
+    ry += rowH;
+  }
+}
+
+function incomingFor(foe, combat) {
+  const move = foe.intentMove ?? foe.def.moves[foe.intent];
+  if (!move?.dmg) return null;
+  const per = Math.round(outgoingDamage(move.dmg, foe, combat.player) * (combat.mods.dmgTakenMul ?? 1));
+  const times = move.times ?? 1;
+  return { per, times, total: per * times };
+}
+
+// Replay the hand through the real engine on a throwaway copy of the fight and read the exact deltas
+// back out. Nothing here is estimated: every number is what playCard/hurtPlayer would do.
+export function planPreview(combat, limit = 4) {
+  if (combat.phase !== 'player') return null;
+  const clone = {
+    ...combat,
+    player: { ...combat.player, status: { ...combat.player.status } },
+    enemies: combat.enemies.map((e) => ({ ...e, status: { ...e.status } })),
+    hand: combat.hand.slice(),
+    draw: combat.draw.slice(),
+    discard: combat.discard.slice(),
+    exhaust: combat.exhaust.slice(),
+    echoes: combat.echoes.map((e) => ({ ...e })),
+    feedback: [],
+  };
+  const living = () => clone.enemies.find((e) => e.alive) ?? null;
+  const startHp = living()?.hp ?? 0;
+  const steps = [];
+  for (const card of combat.hand.slice()) {
+    if (steps.length >= limit) break;
+    const def = resolveCard(card);
+    const before = { hp: living()?.hp ?? 0, wax: clone.wax, comb: clone.comb };
+    const targetIndex = Math.max(0, clone.enemies.findIndex((e) => e.alive));
+    if (!playCard(clone, card.uid, targetIndex)) break;
+    steps.push({
+      name: def.name, ...before,
+      hpAfter: living()?.hp ?? 0,
+      waxAfter: clone.wax, combAfter: clone.comb,
+    });
+    if (!living()) break;
+  }
+  if (!steps.length) return null;
+  const last = steps[steps.length - 1];
+  const foe = living();
+  const incoming = foe ? incomingFor(foe, clone) : null;
+  const block = clone.wax + clone.comb;
+  return {
+    steps, startHp, endHp: last.hpAfter, dealt: startHp - last.hpAfter, kill: !foe,
+    foeName: combat.enemies[0]?.name ?? 'THE FOE',
+    incoming, block, wax: clone.wax, comb: clone.comb,
+    hpLoss: Math.max(0, (incoming?.total ?? 0) - block),
+    echoDmg: echoPreview(clone).reduce((s, e) => s + e.dmg, 0),
+  };
+}
+
+function drawPlan(ctx, combat) {
+  const plan = planPreview(combat, 5);
+  if (!plan) return;
+  const x = 262;
+  const y = 212;
+  const w = 302;
+  const lineH = 12.5;
+  const footers = plan.kill ? 1 : plan.incoming ? 2 : 0;
+  const h = 28 + plan.steps.length * lineH + 7 + (footers + (plan.echoDmg ? 1 : 0) + 1) * lineH + 5;
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fillStyle = 'rgba(16,8,3,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,200,120,0.32)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  caps(ctx, 'THE LINE', x + 10, y + 15, { size: 7.5, color: '#c2925a', spacing: 1.8 });
+  text(ctx, 'exact math, replayed through the engine', x + w - 10, y + 15, { size: 6.8, align: 'right', color: '#7d5c38', font: FONT.mono });
+
+  let ry = y + 27;
+  plan.steps.forEach((s, i) => {
+    const dmg = s.hp - s.hpAfter;
+    text(ctx, `${i + 1}`, x + 10, ry, { size: 7.5, weight: 'bold', color: '#ffd98f', font: FONT.mono });
+    text(ctx, s.name.toUpperCase(), x + 20, ry, { size: 7.4, weight: 'bold', color: '#f2d6aa', font: FONT.small, spacing: 0.4 });
+    text(ctx, dmg ? `-${dmg}` : '\u00b7', x + 196, ry, { size: 7.5, align: 'right', weight: 'bold', color: '#ff9a6a', font: FONT.mono });
+    text(ctx, `${s.hp}\u2192${s.hpAfter}`, x + 252, ry, { size: 7.5, align: 'right', color: '#e8c79a', font: FONT.mono });
+    const gain = [s.waxAfter > s.wax ? `W+${s.waxAfter - s.wax}` : '', s.combAfter > s.comb ? `C+${s.combAfter - s.comb}` : ''].filter(Boolean).join(' ');
+    if (gain) text(ctx, gain, x + w - 10, ry, { size: 7.4, align: 'right', color: '#8fd0da', font: FONT.mono });
+    ry += lineH;
+  });
+
+  ry += 5;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, ry - 8);
+  ctx.lineTo(x + w - 10, ry - 8);
+  ctx.strokeStyle = 'rgba(255,200,120,0.16)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const label = (str, color) => text(ctx, str, x + 10, ry, { size: 7.2, weight: 'bold', color, font: FONT.mono, spacing: 0.5 });
+  const value = (str, color) => text(ctx, str, x + w - 10, ry, { size: 7.2, align: 'right', weight: 'bold', color, font: FONT.mono });
+  if (plan.kill) {
+    label('PLAN COMPLETE', '#ffe3a0');
+    value(`${plan.foeName.toUpperCase()} FALLS \u00b7 ${plan.dealt} DMG`, '#ffe3a0');
+    ry += lineH;
+  } else {
+    if (plan.incoming) {
+      label('END TURN \u00b7 INCOMING', '#c99a6a');
+      value(`${plan.incoming.per}\u00d7${plan.incoming.times} = ${plan.incoming.total}`, '#ff8a6a');
+      ry += lineH;
+      label('BLOCK \u00b7 WAX + COMB', '#c99a6a');
+      value(`${plan.wax} + ${plan.comb} = ${plan.block}  \u2192  ${plan.hpLoss} TO HP`, plan.hpLoss ? '#ff8a6a' : '#8fd0da');
+      ry += lineH;
+    }
+    if (plan.echoDmg) {
+      label('ECHO NEXT TURN', '#c99a6a');
+      value(`+${plan.echoDmg} DMG`, '#c9a6f0');
+      ry += lineH;
+    }
+    label('PLAN TOTAL', '#ffe3a0');
+    value(`${plan.dealt} DMG \u00b7 ${plan.hpLoss} HP TAKEN`, '#ffe3a0');
+    ry += lineH;
+  }
+}
+
 export function drawCombat(ctx, state) {
   const { combat, run, t } = state;
   drawBackdrop(ctx, t, 0.12);
@@ -705,6 +893,8 @@ export function drawCombat(ctx, state) {
   drawWheel(ctx, combat);
   drawFork(ctx, combat, layout, state.ui.hoverFork);
   drawEchoRail(ctx, combat, layout);
+  drawRelicTray(ctx, run);
+  drawPlan(ctx, combat);
   drawWeave(ctx, combat, layout);
   drawCastTrail(ctx, state);
   drawFeedback(ctx, combat, layout, t);
@@ -712,6 +902,7 @@ export function drawCombat(ctx, state) {
   drawEnergy(ctx, combat, layout, t);
   drawHand(ctx, combat, layout, state.ui.hoverCard, t);
   drawEndTurn(ctx, state);
+  drawSpecStrip(ctx);
 
   if (combat.phase === 'won' || combat.phase === 'lost') {
     ctx.fillStyle = 'rgba(10,4,2,0.35)';
