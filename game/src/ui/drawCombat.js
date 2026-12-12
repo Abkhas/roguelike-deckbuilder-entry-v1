@@ -85,7 +85,7 @@ function drawRoad(ctx, run, combat) {
   const x = 12;
   const y = 110;
   const w = 486;
-  const h = 96;
+  const h = 84;
   roundRect(ctx, x, y, w, h, 10);
   ctx.fillStyle = 'rgba(16,8,3,0.84)';
   ctx.fill();
@@ -156,7 +156,7 @@ function drawRoad(ctx, run, combat) {
     }
   });
 
-  text(ctx, `${crownName(run, combat)} WAITS AT THE CROWN`, x + w / 2, y + 88, {
+  text(ctx, `${crownName(run, combat)} WAITS AT THE CROWN`, x + w / 2, y + 80, {
     size: 10.5, align: 'center', weight: 'bold', color: '#ffd9a0', font: FONT.small, spacing: 1.1,
   });
 }
@@ -285,32 +285,35 @@ function intentIcon(ctx, kind, x, y, s, color) {
   ctx.restore();
 }
 
-function drawIntent(ctx, foe, x, y) {
+function drawIntent(ctx, foe, x, y, combat) {
   const move = foe.intentMove ?? foe.def.moves[foe.intent];
   const info = intentInfo(move);
   if (!info) return;
+  const inc = move.dmg ? incomingFor(foe, combat) : null;
   let label = info.label;
   if (move.dmg) {
-    const dmg = move.dmg + foe.status.fervor;
-    label = `${info.label} ${dmg}${move.times > 1 ? `\u00d7${move.times}` : ''}`;
+    const per = inc ? inc.per : move.dmg + foe.status.fervor;
+    const times = move.times ?? 1;
+    label = `${info.label} ${per}${times > 1 ? ` \u00d7 ${times} = ${per * times}` : ''}`;
   } else if (move.wax) label = `BLOCK ${move.wax}`;
+  const size = move.dmg ? 13 : 11;
   ctx.save();
-  ctx.font = `bold 11px ${FONT.small}`;
+  ctx.font = `bold ${size}px ${FONT.small}`;
   const tw = ctx.measureText(label).width;
   ctx.restore();
-  const w = tw + 42;
-  const h = 27;
+  const w = tw + 46;
+  const h = move.dmg ? 31 : 27;
   const bx = x - w / 2;
   const by = y - h;
-  roundRect(ctx, bx, by, w, h, 13);
+  roundRect(ctx, bx, by, w, h, h / 2);
   ctx.fillStyle = 'rgba(16,7,3,0.88)';
   ctx.fill();
   ctx.strokeStyle = info.color;
   ctx.lineWidth = 1.4;
   ctx.stroke();
-  intentIcon(ctx, info.icon, bx + 15, by + h / 2, 7, info.color);
-  text(ctx, label, bx + 27, by + h / 2 + 0.5, {
-    size: 11, weight: 'bold', font: FONT.small, color: info.color, baseline: 'middle',
+  intentIcon(ctx, info.icon, bx + 17, by + h / 2, move.dmg ? 8 : 7, info.color);
+  text(ctx, label, bx + 31, by + h / 2 + 0.5, {
+    size, weight: 'bold', font: FONT.small, color: info.color, baseline: 'middle',
   });
   // threat ticks for multi-hits read at a glance
   if (move.times > 1) {
@@ -360,7 +363,7 @@ function drawFoes(ctx, combat, layout, t, selectedTarget) {
     }
 
     // intent
-    drawIntent(ctx, enemy, pos.x, Math.max(92, pos.y - 150 * pos.scale - 12));
+    drawIntent(ctx, enemy, pos.x, Math.max(94, pos.y - 148 * pos.scale - 12), combat);
   }
 }
 
@@ -474,33 +477,59 @@ function drawWheel(ctx, combat) {
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  caps(ctx, 'THE WHEEL', 24, 69, { size: 8, color: '#b78d58', spacing: 1.8 });
-  text(ctx, `${s.name.toUpperCase()} \u00b7 BLOOM \u00d72`, 298, 69, {
-    size: 8.5, align: 'right', weight: 'bold', color: s.color, font: FONT.small, spacing: 0.6,
-  });
-
+  // the four seasons along the top right: the one showing is filled with its own colour
   const labels = ['SPR', 'SUM', 'AUT', 'WIN'];
   for (let i = 0; i < SEASONS.length; i += 1) {
-    const x = 22 + i * 70;
+    const x = 170 + i * 32;
     const on = i === combat.season;
-    roundRect(ctx, x, 79, 66, 19, 4);
-    ctx.fillStyle = on ? SEASONS[i].color : 'rgba(255,210,150,0.07)';
-    ctx.globalAlpha = on ? 0.92 : 1;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    if (!on) {
+    roundRect(ctx, x, 59, 30, 15, 4);
+    if (on) {
+      ctx.fillStyle = SEASONS[i].color;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(255,210,150,0.07)';
+      ctx.fill();
       ctx.strokeStyle = 'rgba(255,205,140,0.16)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    text(ctx, labels[i], x + 33, 92.5, {
-      size: 10, align: 'center', baseline: 'middle', weight: 'bold',
-      color: on ? '#2b1604' : '#9c7648', font: FONT.small, spacing: 0.8,
+    text(ctx, labels[i], x + 15, 67, {
+      size: 8, align: 'center', baseline: 'middle', weight: 'bold',
+      color: on ? '#2b1604' : '#9c7648', font: FONT.small, spacing: 0.6,
     });
-    if (on) {
-      text(ctx, '\u25cf', x + 8, 92.5, { size: 6, baseline: 'middle', color: '#2b1604' });
-    }
   }
+
+  caps(ctx, 'THE WHEEL', 24, 70, { size: 8, color: '#b78d58', spacing: 1.8 });
+
+  // the big state: the season showing, and how many cards in hand it doubles
+  const name = s.name.toUpperCase();
+  text(ctx, name, 24, 98, { size: 17, weight: 'bold', color: s.color, font: FONT.display, spacing: 1 });
+  ctx.save();
+  ctx.font = `bold 17px ${FONT.display}`;
+  const nameW = ctx.measureText(name).width;
+  ctx.font = `bold 10px ${FONT.small}`;
+  const chipW = ctx.measureText('BLOOM \u00d72').width + 14;
+  ctx.restore();
+  const bloom = combat.hand.filter((c) => resolveCard(c).season === s.key).length;
+  const bx = 24 + nameW + 10;
+  roundRect(ctx, bx, 83, chipW, 17, 8.5);
+  if (bloom) {
+    ctx.fillStyle = s.color;
+    ctx.fill();
+  } else {
+    ctx.fillStyle = 'rgba(255,210,150,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,205,140,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  text(ctx, 'BLOOM \u00d72', bx + 7, 92, {
+    size: 10, weight: 'bold', baseline: 'middle', font: FONT.small,
+    color: bloom ? '#2b1604' : '#7d5c38',
+  });
+  text(ctx, bloom ? `${bloom} IN HAND` : 'NONE IN HAND', bx + chipW + 8, 92, {
+    size: 8, weight: 'bold', baseline: 'middle', font: FONT.mono, color: bloom ? s.color : '#7d5c38',
+  });
 }
 
 function drawForkButton(ctx, rect, opts) {
@@ -818,6 +847,16 @@ function incomingFor(foe, combat) {
   return { per, times, total: per * times };
 }
 
+// Every living foe's hit this turn, priced with the same math the attack uses, summed.
+function incomingAll(combat) {
+  const incs = combat.enemies.filter((e) => e.alive).map((e) => incomingFor(e, combat)).filter(Boolean);
+  if (!incs.length) return null;
+  return {
+    per: incs[0].per, times: incs[0].times, foes: incs.length,
+    parts: incs.map((i) => i.total), total: incs.reduce((s, i) => s + i.total, 0),
+  };
+}
+
 function cloneCombat(combat) {
   return {
     ...combat,
@@ -902,7 +941,7 @@ function searchAlt(combat, n, main) {
   }
   if (!best) return null;
   const { line, order } = best;
-  const incoming = line.foe ? incomingFor(line.foe, line.clone) : null;
+  const incoming = line.foe ? incomingAll(line.clone) : null;
   const block = line.wax + line.comb;
   return {
     order: order.map((i) => i + 1), dealt: line.dealt, kill: line.kill,
@@ -914,7 +953,7 @@ export function planPreview(combat, limit = 4) {
   if (combat.phase !== 'player') return null;
   const main = replayLine(combat, combat.hand.slice(0, limit));
   if (!main) return null;
-  const incoming = main.foe ? incomingFor(main.foe, main.clone) : null;
+  const incoming = main.foe ? incomingAll(main.clone) : null;
   const block = main.wax + main.comb;
   return {
     steps: main.steps, startHp: main.startHp, endHp: main.endHp, dealt: main.dealt, kill: main.kill,
@@ -930,70 +969,108 @@ function drawPlan(ctx, combat) {
   const plan = planPreview(combat, 5);
   if (!plan) return;
   const x = 262;
-  const y = 212;
+  const y = 202;
   const w = 302;
-  const lineH = 12.5;
-  const footers = plan.kill ? 1 : plan.incoming ? 2 : 0;
-  const h = 28 + plan.steps.length * lineH + 7 + (footers + (plan.echoDmg ? 1 : 0) + 1 + (plan.alt ? 1 : 0)) * lineH + 5;
+  const h = 192;
+  const rowH = 15.5;
+  const rx = x + w - 12;
+
+  // the widest a string can be drawn at a size, else the size that makes it fit
+  const measure = (str, size, opts = {}) => {
+    ctx.save();
+    ctx.font = `${opts.weight ?? ''} ${size}px ${opts.font ?? FONT.body}`.trim();
+    const width = ctx.measureText(str).width + (opts.spacing ?? 0) * str.length;
+    ctx.restore();
+    return width;
+  };
+  const fit = (str, size, maxW, opts) => (measure(str, size, opts) <= maxW ? size : Math.max(6.5, (size * maxW) / measure(str, size, opts)));
+
   roundRect(ctx, x, y, w, h, 8);
-  ctx.fillStyle = 'rgba(16,8,3,0.88)';
+  ctx.fillStyle = 'rgba(16,8,3,0.9)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,200,120,0.32)';
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  caps(ctx, 'THE LINE', x + 10, y + 15, { size: 7.5, color: '#c2925a', spacing: 1.8 });
-  text(ctx, 'exact math, replayed through the engine', x + w - 10, y + 15, { size: 6.8, align: 'right', color: '#94704a', font: FONT.mono });
-
-  let ry = y + 27;
-  plan.steps.forEach((s, i) => {
-    const dmg = s.hp - s.hpAfter;
-    text(ctx, `${i + 1}`, x + 10, ry, { size: 7.5, weight: 'bold', color: '#ffd98f', font: FONT.mono });
-    text(ctx, s.name.toUpperCase(), x + 20, ry, { size: 7.4, weight: 'bold', color: '#f2d6aa', font: FONT.small, spacing: 0.4 });
-    text(ctx, dmg ? `-${dmg}` : '\u00b7', x + 196, ry, { size: 7.5, align: 'right', weight: 'bold', color: '#ff9a6a', font: FONT.mono });
-    text(ctx, `${s.hp}\u2192${s.hpAfter}`, x + 252, ry, { size: 7.5, align: 'right', color: '#e8c79a', font: FONT.mono });
-    const gain = [s.waxAfter > s.wax ? `W+${s.waxAfter - s.wax}` : '', s.combAfter > s.comb ? `C+${s.combAfter - s.comb}` : ''].filter(Boolean).join(' ');
-    if (gain) text(ctx, gain, x + w - 10, ry, { size: 7.4, align: 'right', color: '#8fd0da', font: FONT.mono });
-    ry += lineH;
+  caps(ctx, 'THE COMBO LEDGER', x + 12, y + 17, { size: 10, color: '#e0b472', spacing: 1.6 });
+  text(ctx, plan.echoDmg ? `ECHO NEXT +${plan.echoDmg}` : 'EXACT \u00b7 ENGINE REPLAY', rx, y + 17, {
+    size: 7.5, align: 'right', color: plan.echoDmg ? '#c9a6f0' : '#8d6a44', font: FONT.mono,
   });
 
-  ry += 5;
+  // column labels, so every number in a row says what it is
+  text(ctx, 'CARD', x + 26, y + 32, { size: 7.5, weight: 'bold', color: '#8d6a44', font: FONT.mono, spacing: 0.6 });
+  text(ctx, 'DMG', x + 196, y + 32, { size: 7.5, align: 'right', weight: 'bold', color: '#8d6a44', font: FONT.mono, spacing: 0.6 });
+  text(ctx, 'FOE HP', x + 248, y + 32, { size: 7.5, align: 'right', weight: 'bold', color: '#8d6a44', font: FONT.mono, spacing: 0.6 });
+  text(ctx, 'BLOCK', rx, y + 32, { size: 7.5, align: 'right', weight: 'bold', color: '#8d6a44', font: FONT.mono, spacing: 0.6 });
+
+  // one row per card in play order: the hit, the foe's hp before -> after, the block it adds
+  let ry = y + 46;
+  plan.steps.forEach((s, i) => {
+    const dmg = s.hp - s.hpAfter;
+    text(ctx, `${i + 1}`, x + 12, ry, { size: 10, weight: 'bold', color: '#ffd98f', font: FONT.mono });
+    const name = s.name.toUpperCase();
+    const nameOpts = { weight: 'bold', color: '#f2d6aa', font: FONT.small, spacing: 0.3 };
+    text(ctx, name, x + 26, ry, { ...nameOpts, size: fit(name, 11, 152, nameOpts) });
+    text(ctx, dmg ? `\u2212${dmg}` : '\u00b7', x + 196, ry, { size: 12.5, align: 'right', weight: 'bold', color: dmg ? '#ff9a6a' : '#7d5c38', font: FONT.mono });
+    text(ctx, `${s.hp}\u2192${s.hpAfter}`, x + 248, ry, { size: 11, align: 'right', color: '#e8c79a', font: FONT.mono });
+    const gain = [s.waxAfter > s.wax ? `W+${s.waxAfter - s.wax}` : '', s.combAfter > s.comb ? `C+${s.combAfter - s.comb}` : ''].filter(Boolean).join(' ');
+    if (gain) text(ctx, gain, rx, ry, { size: 11, align: 'right', color: '#8fd0da', font: FONT.mono });
+    ry += rowH;
+  });
+
   ctx.beginPath();
-  ctx.moveTo(x + 10, ry - 8);
-  ctx.lineTo(x + w - 10, ry - 8);
+  ctx.moveTo(x + 12, y + 112);
+  ctx.lineTo(rx, y + 112);
   ctx.strokeStyle = 'rgba(255,200,120,0.16)';
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  const label = (str, color) => text(ctx, str, x + 10, ry, { size: 7.2, weight: 'bold', color, font: FONT.mono, spacing: 0.5 });
-  const value = (str, color) => text(ctx, str, x + w - 10, ry, { size: 7.2, align: 'right', weight: 'bold', color, font: FONT.mono });
+  const label = (str, yy) => text(ctx, str, x + 12, yy, { size: 9.5, weight: 'bold', color: '#c99a6a', font: FONT.mono, spacing: 0.5 });
+  const value = (str, yy, color, size = 12.5) => text(ctx, str, rx, yy, { size, align: 'right', weight: 'bold', color, font: FONT.mono });
+
+  let fy = y + 127;
   if (plan.kill) {
-    label('PLAN COMPLETE', '#ffe3a0');
-    value(`${plan.foeName.toUpperCase()} FALLS \u00b7 ${plan.dealt} DMG`, '#ffe3a0');
-    ry += lineH;
-  } else {
+    // the foe dies in the plan, so its hit never lands: the chip's KILL says why 0 HP is taken
     if (plan.incoming) {
-      label('END TURN \u00b7 INCOMING', '#c99a6a');
-      value(`${plan.incoming.per}\u00d7${plan.incoming.times} = ${plan.incoming.total}`, '#ff8a6a');
-      ry += lineH;
-      label('BLOCK \u00b7 WAX + COMB', '#c99a6a');
-      value(`${plan.wax} + ${plan.comb} = ${plan.block}  \u2192  ${plan.hpLoss} TO HP`, plan.hpLoss ? '#ff8a6a' : '#8fd0da');
-      ry += lineH;
+      label('INCOMING', fy);
+      const inc = plan.incoming;
+      value(inc.times > 1 ? `${inc.per} \u00d7 ${inc.times} = ${inc.total}` : `${inc.total}`, fy, '#ff8a6a', 12.5);
     }
-    if (plan.echoDmg) {
-      label('ECHO NEXT TURN', '#c99a6a');
-      value(`+${plan.echoDmg} DMG`, '#c9a6f0');
-      ry += lineH;
-    }
-    label('PLAN TOTAL', '#ffe3a0');
-    value(`${plan.dealt} DMG \u00b7 ${plan.hpLoss} HP TAKEN`, '#ffe3a0');
-    ry += lineH;
+  } else if (plan.incoming) {
+    label('INCOMING', fy);
+    const inc = plan.incoming;
+    value(inc.foes > 1 ? `${inc.parts.join(' + ')} = ${inc.total}` : inc.times > 1 ? `${inc.per} \u00d7 ${inc.times} = ${inc.total}` : `${inc.per}`, fy, '#ff8a6a', 12.5);
+    fy += rowH - 0.5;
+    label('BLOCK', fy);
+    text(ctx, `${plan.wax} + ${plan.comb} = ${plan.block}`, x + 248, fy, { size: 11, align: 'right', weight: 'bold', color: '#8fd0da', font: FONT.mono });
+    value(`\u2192 ${plan.hpLoss} HP`, fy, plan.hpLoss ? '#ff8a6a' : '#8fe0a0', 12.5);
   }
+
+  // the headline decision, priced: what ending the turn costs
+  const cy = y + 150;
+  const tone = plan.kill ? '#8fe0a0' : plan.hpLoss === 0 ? '#ffd071' : '#ff8a6a';
+  roundRect(ctx, x + 12, cy, w - 24, 22, 6);
+  ctx.fillStyle = plan.kill ? 'rgba(36,70,36,0.9)' : plan.hpLoss === 0 ? 'rgba(80,58,16,0.9)' : 'rgba(78,26,16,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = tone;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const head = plan.kill
+    ? `END TURN \u00b7 KILL \u00b7 ${plan.dealt} DMG \u00b7 0 HP TAKEN`
+    : `END TURN \u00b7 ${plan.dealt} DMG \u00b7 ${plan.hpLoss} HP TAKEN`;
+  text(ctx, head, x + w / 2, cy + 11.5, {
+    size: 12.5, align: 'center', baseline: 'middle', weight: 'bold', color: tone, font: FONT.display, spacing: 0.4,
+  });
+
   if (plan.alt) {
     const better = plan.alt.dealt > plan.dealt;
     const color = better ? '#8fe0a0' : '#c9a06a';
-    label(better ? 'BETTER ORDER' : 'ALT ORDER', color);
-    value(`${plan.alt.order.join('\u00b7')}  ${plan.alt.dealt} DMG${plan.alt.kill ? ' \u00b7 KILL' : ` \u00b7 ${plan.alt.hpLeft} HP LEFT`}`, color);
+        const lbl = better ? 'BEST ORDER' : 'ALT ORDER';
+    const lblOpts = { weight: 'bold', color, font: FONT.mono, spacing: 0.5 };
+    text(ctx, lbl, x + 12, y + 184, { ...lblOpts, size: 9 });
+    const altStr = `${plan.alt.order.join('\u00b7')}  ${plan.alt.dealt} DMG  ${plan.alt.kill ? 'KILL' : `${plan.alt.hpLoss} TAKEN \u00b7 FOE ${plan.alt.hpLeft}`}`;
+    const room = rx - (x + 12) - measure(lbl, 9, lblOpts) - 10;
+    text(ctx, altStr, rx, y + 184, { size: fit(altStr, 9.5, room, { font: FONT.mono }), align: 'right', color, font: FONT.mono });
   }
 }
 
